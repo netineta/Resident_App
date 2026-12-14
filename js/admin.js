@@ -282,8 +282,8 @@ function paneImport() {
   const p = $('pane');
   p.innerHTML = `
    <section class="card2"><h2>ייבוא ראשוני: חבילת התוכן והמסמכים</h2>
-    <p>כאן מעלים פעם אחת את קובץ ה-zip שקיבלת מ-Claude. הוא כולל את כל התוכן, טקסט המסמכים לחיפוש והמסמכים עצמם.</p>
-    <p class="muted">הייבוא מחליף את כל התוכן הקיים. ההעלאה יכולה לקחת כמה דקות. אל תסגרי את הדף עד שמופיעה הודעת סיום.</p>
+    <p>כאן מעלים קובץ zip שקיבלת מ-Claude: חבילת תוכן, חבילת מסמכים, או שתיהן יחד.</p>
+    <p class="muted">חבילה שכוללת תוכן מחליפה את כל התוכן הקיים. חבילת מסמכים בלבד מוסיפה את המסמכים ולא נוגעת בתוכן. ההעלאה יכולה לקחת כמה דקות, אל תסגרי את הדף עד שמופיעה הודעת סיום.</p>
     <input type="file" id="zipIn" accept=".zip,application/zip">
     <span class="prog" id="zipProg"></span>
    </section>
@@ -316,11 +316,13 @@ async function importZip(file) {
     if (!window.JSZip) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');
     const zip = await window.JSZip.loadAsync(file);
     const find = n => Object.values(zip.files).find(f => !f.dir && f.name.split('/').pop() === n);
-    const cf = find('content.json'); if (!cf) throw new Error('בקובץ אין content.json');
-    const content = JSON.parse(await cf.async('string'));
-    const tf = find('text.json'); const text = tf ? JSON.parse(await tf.async('string')) : {};
+    const cf = find('content.json');
+    const content = cf ? JSON.parse(await cf.async('string')) : null;
+    const tf = find('text.json'); const text = tf ? JSON.parse(await tf.async('string')) : null;
     const imgs = Object.values(zip.files).filter(f => !f.dir && /(^|\/)docs\/[^/]+\.(jpe?g|png)$/i.test(f.name));
-    if (!confirm(`בחבילה ${imgs.length} עמודי מסמכים. להעלות ולהחליף את כל התוכן?`)) return say('בוטל.');
+    if (!content && !imgs.length) throw new Error('לא נמצאו בקובץ תוכן או מסמכים');
+    const ask = content ? `בחבילה ${imgs.length} עמודי מסמכים ותוכן מלא. להעלות ולהחליף את כל התוכן?` : `בחבילה ${imgs.length} עמודי מסמכים (בלי שינוי בתוכן). להעלות?`;
+    if (!confirm(ask)) return say('בוטל.');
     let n = 0;
     const queue = [...imgs];
     const worker = async () => {
@@ -332,10 +334,10 @@ async function importZip(file) {
       }
     };
     await Promise.all([worker(), worker(), worker(), worker()]);
-    W = content; delete W.isPublic; TX = text; txDirty = true;
-    say('שומר את התוכן…');
-    await save();
-    say(`הייבוא הסתיים: ${imgs.length} עמודים הועלו והתוכן נשמר.`);
+    if (content) { W = content; delete W.isPublic; }
+    if (text) { TX = { ...TX, ...text }; txDirty = true; }
+    if (content || text) { say('שומר את התוכן…'); await save(); }
+    say(`הייבוא הסתיים: ${imgs.length} עמודים הועלו${content ? ' והתוכן נשמר' : ''}.`);
   } catch (er) { say('הייבוא נכשל: ' + (er.code || er.message)); }
 }
 
