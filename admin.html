@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ניהול · מרכז הידע למתמחה</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Assistant:wght@400;600;700&family=Heebo:wght@300;500;800&display=swap">
+<link rel="stylesheet" href="css/app.css">
+<style>
+  .app{max-width:860px;padding-bottom:60px}
+  .tabs{display:flex;gap:8px;flex-wrap:wrap;position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:5}
+  .tab{border:2px solid var(--line);background:var(--surface);border-radius:14px;padding:8px 14px;font-weight:700}
+  .tab.on{background:var(--sky-soft);border-color:var(--blue)}
+  .card2{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
+  .ur{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--line)}
+  .ur:last-child{border-bottom:0}
+  .ur .em{direction:ltr;unicode-bidi:plaintext;font-weight:600}
+  .sm{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:6px 10px;font-weight:600;font-size:.88rem}
+  .sm.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+  .sm.dan{color:var(--danger);border-color:var(--danger)}
+  .fl{display:flex;flex-direction:column;gap:4px;font-size:.88rem;font-weight:600}
+  .fl input,.fl select,.fl textarea{font:inherit;font-weight:400;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);min-width:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media (max-width:560px){.grid2{grid-template-columns:1fr}}
+  details.ed{border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+  details.ed>summary{padding:10px 14px;font-weight:700;cursor:pointer}
+  details.ed>.in{padding:0 14px 14px;display:flex;flex-direction:column;gap:10px}
+  details.ed details.ed{background:var(--bg)}
+  .it{border:1px dashed var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;background:var(--surface)}
+  .bar2{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .chk{display:flex;gap:6px;align-items:center;font-size:.9rem}
+  .save{position:fixed;bottom:0;inset-inline:0;background:var(--surface);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));display:flex;justify-content:center;gap:12px;align-items:center;z-index:10}
+  .save .btn:disabled{opacity:.5}
+  .prog{font-size:.9rem;color:var(--muted)}
+  textarea.json{direction:ltr;font-family:ui-monospace,Menlo,monospace;font-size:.8rem;min-height:340px}
+  .pgs{display:flex;gap:6px;flex-wrap:wrap}
+  .pgs span{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:2px 8px;font-size:.8rem;direction:ltr}
+</style>
+</head>
+<body>
+<div class="app" id="app"><div class="spin" aria-label="טוען"></div></div>
+<div class="save" id="saveBar" hidden><span class="prog" id="dirty"></span><button class="btn" id="saveBtn" type="button" disabled>שמירת התוכן</button></div>
+<script type="module" src="js/admin.js"></script>
+</body>
+</html>

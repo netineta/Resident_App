@@ -1,0 +1,371 @@
+// דף הניהול: אישור מתמחים, עריכת תוכן, העלאת מסמכים, ייבוא וגיבוי.
+import * as FB from './fb.js';
+import { stripPublic, esc, newId, TINTS, KINDS } from './shared.js';
+
+const app = document.getElementById('app');
+const $ = id => document.getElementById(id);
+let M = null;           // firebase modules
+let W = null;           // working copy of the full content
+let TX = {};            // document text for search
+let dirty = false, txDirty = false;
+let tab = 'users';
+
+const TINT_NAMES = { sun: 'צהוב', sky: 'תכלת', green: 'ירוק', peach: 'אפרסק', mint: 'מנטה', indigo: 'סגלגל' };
+
+function loadScript(src) {
+  return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.append(s); });
+}
+function msg(html) { app.innerHTML = `<section class="panel gate">${html}</section>`; }
+function setDirty(v = true) {
+  dirty = v;
+  $('saveBar').hidden = !(tab === 'content' || tab === 'questions' || tab === 'advanced');
+  $('saveBtn').disabled = !dirty;
+  $('dirty').textContent = dirty ? 'יש שינויים שלא נשמרו' : 'הכול שמור';
+}
+addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+/* ---------- boot ---------- */
+async function boot() {
+  if (!FB.enabled) return msg('<h2>דף הניהול</h2><p>Firebase עדיין לא הוגדר. ראי את המדריך SETUP.md במאגר.</p><a class="btn" href="./">חזרה לאתר</a>');
+  M = await FB.fb();
+  FB.onUser(async u => {
+    if (!u) {
+      msg('<h2>דף הניהול</h2><p class="muted">כניסה עם חשבון המנהלת.</p><button class="btn" id="in" type="button">כניסה עם Google</button><a class="ghost" href="./">חזרה לאתר</a>');
+      $('in').onclick = () => FB.signIn().catch(e => alert('הכניסה לא הצליחה: ' + (e.code || e.message)));
+      return;
+    }
+    const role = await FB.accessOf(u).catch(() => 'pending');
+    if (role !== 'admin') return msg(`<h2>אין הרשאת ניהול</h2><p>החשבון <b dir="ltr">${esc(u.email)}</b> אינו מוגדר כמנהל.</p><a class="btn" href="./">חזרה לאתר</a>`);
+    try {
+      W = await FB.loadFull();
+      TX = (await FB.loadText()) || {};
+    } catch (e) { W = null; }
+    if (!W) {
+      // first run: start from the public demo content so the structure is there
+      W = await (await fetch('content/public.json', { cache: 'no-cache' })).json();
+      delete W.isPublic;
+      tab = 'import';
+    }
+    render();
+  });
+}
+
+function render() {
+  const T = { users: 'מתמחים', content: 'תוכן', questions: 'שאלות יומיות', import: 'ייבוא וגיבוי', advanced: 'עריכה מתקדמת' };
+  app.innerHTML = `<div class="top"><a class="back" href="./">לאתר</a><h1 class="small">ניהול מרכז הידע</h1></div>
+   <nav class="tabs">${Object.entries(T).map(([k, v]) => `<button class="tab ${tab === k ? 'on' : ''}" data-t="${k}" type="button">${v}</button>`).join('')}</nav>
+   <div id="pane" class="sec"></div>`;
+  app.querySelectorAll('.tab').forEach(b => b.onclick = () => { tab = b.dataset.t; render(); });
+  ({ users: paneUsers, content: paneContent, questions: paneQuestions, import: paneImport, advanced: paneAdvanced }[tab])();
+  setDirty(dirty);
+}
+
+/* ---------- users ---------- */
+async function paneUsers() {
+  const p = $('pane');
+  p.innerHTML = '<div class="spin"></div>';
+  const { collection, getDocs, doc, setDoc, deleteDoc, serverTimestamp } = M.fsM;
+  const [rq, al, ad] = await Promise.all(['requests', 'allowed', 'admins'].map(c => getDocs(collection(M.db, c))));
+  const reqs = rq.docs.map(d => ({ id: d.id, ...d.data() }));
+  const allowed = al.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.id.localeCompare(b.id));
+  const admins = ad.docs.map(d => d.id);
+  const pending = reqs.filter(r => !allowed.some(a => a.id === FB.emailKey(r.email)) && !admins.includes(FB.emailKey(r.email)));
+  p.innerHTML = `
+   <section class="card2"><h2>ממתינים לאישור (${pending.length})</h2>
+    ${pending.length ? pending.map(r => `<div class="ur"><span><b>${esc(r.name || '')}</b><br><span class="em">${esc(r.email)}</span></span>
+      <span class="bar2"><button class="sm pri" data-ok="${esc(r.id)}" type="button">אישור</button><button class="sm dan" data-no="${esc(r.id)}" type="button">דחייה</button></span></div>`).join('') : '<p class="muted">אין בקשות חדשות.</p>'}
+   </section>
+   <section class="card2"><h2>הוספת מתמחה לפי מייל</h2>
+    <p class="muted">אפשר לאשר מראש, עוד לפני שהמתמחה נכנס/ת בפעם הראשונה. יש להזין את כתובת חשבון ה-Google.</p>
+    <form class="bar2" id="addF"><input class="field" id="addE" type="email" dir="ltr" placeholder="name@gmail.com" required style="flex:1 1 220px"><input class="field" id="addN" placeholder="שם (לא חובה)" style="flex:1 1 140px"><button class="btn" type="submit">הוספה</button></form>
+   </section>
+   <section class="card2"><h2>מתמחים מאושרים (${allowed.length})</h2>
+    ${allowed.length ? allowed.map(a => `<div class="ur"><span>${a.name ? `<b>${esc(a.name)}</b><br>` : ''}<span class="em">${esc(a.id)}</span></span><button class="sm dan" data-rm="${esc(a.id)}" type="button">הסרת גישה</button></div>`).join('') : '<p class="muted">עדיין אין מתמחים מאושרים.</p>'}
+   </section>
+   <section class="card2"><h2>מנהלים</h2>
+    ${admins.map(a => `<div class="ur"><span class="em">${esc(a)}</span></div>`).join('')}
+    <form class="bar2" id="admF"><input class="field" id="admE" type="email" dir="ltr" placeholder="מייל של מנהל/ת נוסף/ת" required style="flex:1 1 220px"><button class="sm" type="submit">הוספת מנהל/ת</button></form>
+    <p class="muted">מנהלים רואים את כל התוכן ויכולים לאשר מתמחים ולערוך. הסרת מנהל נעשית במסוף Firebase.</p>
+   </section>`;
+  const approve = async (email, name) => {
+    await setDoc(doc(M.db, 'allowed', FB.emailKey(email)), { name: name || '', at: serverTimestamp() });
+  };
+  p.querySelectorAll('[data-ok]').forEach(b => b.onclick = async () => {
+    const r = reqs.find(x => x.id === b.dataset.ok); b.disabled = true;
+    await approve(r.email, r.name); await deleteDoc(doc(M.db, 'requests', r.id)); paneUsers();
+  });
+  p.querySelectorAll('[data-no]').forEach(b => b.onclick = async () => {
+    if (!confirm('לדחות את הבקשה?')) return; await deleteDoc(doc(M.db, 'requests', b.dataset.no)); paneUsers();
+  });
+  p.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => {
+    if (!confirm('להסיר את הגישה של ' + b.dataset.rm + '?')) return; await deleteDoc(doc(M.db, 'allowed', b.dataset.rm)); paneUsers();
+  });
+  $('addF').onsubmit = async e => { e.preventDefault(); await approve($('addE').value, $('addN').value.trim()); paneUsers(); };
+  $('admF').onsubmit = async e => {
+    e.preventDefault(); const em = FB.emailKey($('admE').value);
+    if (!confirm('להפוך את ' + em + ' למנהל/ת? מנהלים יכולים לערוך הכול.')) return;
+    await setDoc(doc(M.db, 'admins', em), { at: serverTimestamp() }); paneUsers();
+  };
+}
+
+/* ---------- content editor ---------- */
+const openEd = new Set();
+const det = (key, title, inner) => `<details class="ed" data-ed="${key}" ${openEd.has(key) ? 'open' : ''}><summary>${title}</summary><div class="in">${inner}</div></details>`;
+const inp = (path, label, val, extra = '') => `<label class="fl">${label}<input data-p="${path}" value="${esc(val ?? '')}" ${extra}></label>`;
+
+// path helpers: "areas.0.secs.1.items.2.t"
+function getAt(path) { return path.split('.').reduce((o, k) => o?.[k], W); }
+function setAt(path, v) { const ks = path.split('.'), last = ks.pop(); const o = ks.reduce((o, k) => o[k], W); o[last] = v; }
+
+function itemEd(it, path, arr) {
+  const kindSel = `<label class="fl">סוג<select data-kind="${path}">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}" ${it.k === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`;
+  let fields = '';
+  if (it.k === 'l') fields = inp(path + '.u', 'כתובת הקישור', it.u, 'dir="ltr" type="url"');
+  if (it.k === 'n') fields = inp(path + '.num', 'מספר', it.num, 'dir="ltr"') + `<label class="fl">שורות הסבר (שורה לכל פרט)<textarea data-lines="${path}" rows="2">${esc((it.lines || []).join('\n'))}</textarea></label>`;
+  if (it.k === 'c') fields = `<div class="grid2">${inp(path + '.tel', 'טלפון לחיוג (לא חובה)', it.tel, 'dir="ltr"')}${inp(path + '.telTxt', 'הטלפון כפי שיוצג', it.telTxt, 'dir="ltr"')}</div>
+     <label class="chk"><input type="checkbox" data-b="${path}.privTel" ${it.privTel ? 'checked' : ''}>להסתיר את הטלפון במצב הדגמה</label>
+     ${inp(path + '.doc', 'קישור למסמך באתר: מזהה המסמך (לא חובה)', it.doc, 'dir="ltr"')}`;
+  if (it.k === 'p') fields = `<label class="fl">דף<select data-p="${path}.pg"><option value="read" ${it.pg === 'read' ? 'selected' : ''}>רשימת קריאה מומלצת</option></select></label>`;
+  if (it.k === 'f') {
+    const n = (it.pages || []).length;
+    fields = `<p class="muted">מזהה המסמך: <span dir="ltr">${esc(it.key || '')}</span> · ${n ? n + ' עמודים' : 'עדיין לא הועלה'}</p>
+     ${n ? `<div class="pgs">${it.pages.slice(0, 6).map(x => `<span>${esc(x)}</span>`).join('')}${n > 6 ? '<span>…</span>' : ''}</div>` : ''}
+     <label class="fl">${n ? 'החלפת המסמך' : 'העלאת המסמך'} (PDF או תמונות, לפי סדר העמודים)<input type="file" data-up="${path}" accept="application/pdf,image/*" multiple></label>
+     <span class="prog" data-prog="${path}"></span>`;
+  }
+  const i = +path.split('.').pop();
+  return `<div class="it">
+    <div class="grid2">${kindSel}${inp(path + '.t', 'כותרת', it.t)}</div>
+    ${fields}
+    ${it.k !== 'f' ? `<label class="chk"><input type="checkbox" data-b="${path}.priv" ${it.priv ? 'checked' : ''}>למתמחים מחוברים בלבד (נעול במצב הדגמה)</label>` : '<p class="muted">מסמכים תמיד פתוחים למתמחים מחוברים בלבד.</p>'}
+    <div class="bar2"><button class="sm" type="button" data-mv="${path}" data-d="-1" ${i === 0 ? 'disabled' : ''}>למעלה</button><button class="sm" type="button" data-mv="${path}" data-d="1" ${i === arr.length - 1 ? 'disabled' : ''}>למטה</button><button class="sm dan" type="button" data-del="${path}">מחיקה</button></div>
+  </div>`;
+}
+function secEd(s, path, arr, depth) {
+  const i = +path.split('.').pop();
+  const inner = `
+    <div class="grid2">${inp(path + '.t', 'שם הסעיף', s.t)}${depth ? '' : inp(path + '.h', 'כותרת קבוצה מעל הסעיף (לא חובה)', s.h)}</div>
+    <label class="chk"><input type="checkbox" data-b="${path}.fold" ${s.fold ? 'checked' : ''}>מקופל (נפתח בלחיצה)</label>
+    <label class="fl">הערה מודגשת (לא חובה)<input data-p="${path}.note" value="${esc(s.note || '')}"></label>
+    <b>פריטים</b>
+    ${(s.items || []).map((it, j) => itemEd(it, path + '.items.' + j, s.items)).join('') || '<p class="muted">אין פריטים.</p>'}
+    <button class="sm" type="button" data-addi="${path}">+ הוספת פריט</button>
+    ${depth ? '' : `<b>תתי־סעיפים</b>${(s.sub || []).map((x, k) => secEd(x, path + '.sub.' + k, s.sub, 1)).join('')}<button class="sm" type="button" data-adds="${path}.sub">+ הוספת תת־סעיף</button>`}
+    <div class="bar2"><button class="sm" type="button" data-mv="${path}" data-d="-1" ${i === 0 ? 'disabled' : ''}>הזזת הסעיף למעלה</button><button class="sm" type="button" data-mv="${path}" data-d="1" ${i === arr.length - 1 ? 'disabled' : ''}>למטה</button><button class="sm dan" type="button" data-del="${path}">מחיקת הסעיף</button></div>`;
+  return det(path, esc(s.t || s.h || '(סעיף ללא שם)'), inner);
+}
+function paneContent() {
+  const p = $('pane');
+  p.innerHTML = `<p class="muted">כל שינוי נשמר רק אחרי לחיצה על "שמירת התוכן" למטה. המתמחים יראו את השינויים בכניסה הבאה לאתר.</p>
+   ${W.areas.map((a, ai) => det('areas.' + ai, esc(a.t), `
+     <div class="grid2">${inp(`areas.${ai}.t`, 'שם התחום', a.t)}<label class="fl">צבע<select data-p="areas.${ai}.tint">${TINTS.map(t => `<option value="${t}" ${a.tint === t ? 'selected' : ''}>${TINT_NAMES[t]}</option>`).join('')}</select></label></div>
+     ${inp(`areas.${ai}.d`, 'תיאור קצר', a.d)}
+     ${a.secs.map((s, si) => secEd(s, `areas.${ai}.secs.${si}`, a.secs, 0)).join('')}
+     <button class="sm" type="button" data-adds="areas.${ai}.secs">+ הוספת סעיף</button>
+     <div class="bar2"><button class="sm" type="button" data-mv="areas.${ai}" data-d="-1" ${ai === 0 ? 'disabled' : ''}>הזזת התחום למעלה</button><button class="sm" type="button" data-mv="areas.${ai}" data-d="1" ${ai === W.areas.length - 1 ? 'disabled' : ''}>למטה</button><button class="sm dan" type="button" data-del="areas.${ai}">מחיקת התחום</button></div>`)).join('')}
+   <button class="sm" type="button" id="addArea">+ הוספת תחום</button>
+   <section class="card2"><h2>לחצן מצוקה</h2><div class="grid2">${inp('sos.num', 'המספר כפי שיוצג', W.sos?.num, 'dir="ltr"')}${inp('sos.tel', 'מספר לחיוג (בפורמט בינלאומי)', W.sos?.tel, 'dir="ltr"')}</div></section>
+   <section class="card2"><h2>תחנות מסלול ההתמחות (במסך הבית)</h2><label class="fl">תחנה בכל שורה<textarea id="stagesTa" rows="8">${esc((W.stages || []).join('\n'))}</textarea></label></section>`;
+  wireEditor(p);
+}
+function wireEditor(p) {
+  p.querySelectorAll('details.ed').forEach(d => d.ontoggle = () => { d.open ? openEd.add(d.dataset.ed) : openEd.delete(d.dataset.ed); });
+  p.querySelectorAll('[data-p]').forEach(el => el.oninput = () => { setAt(el.dataset.p, el.value); setDirty(); });
+  p.querySelectorAll('[data-b]').forEach(el => el.onchange = () => { setAt(el.dataset.b, el.checked || undefined); setDirty(); });
+  p.querySelectorAll('[data-lines]').forEach(el => el.oninput = () => { setAt(el.dataset.lines + '.lines', el.value.split('\n').map(x => x.trim()).filter(Boolean)); setDirty(); });
+  p.querySelectorAll('[data-kind]').forEach(el => el.onchange = () => {
+    const it = getAt(el.dataset.kind); it.k = el.value;
+    if (it.k === 'f' && !it.key) { it.key = it.id; it.pages = []; }
+    setDirty(); paneContent();
+  });
+  p.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => {
+    const ks = b.dataset.mv.split('.'), i = +ks.pop(), arr = getAt(ks.join('.')), j = i + +b.dataset.d;
+    if (j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; setDirty(); paneContent();
+  });
+  p.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+    if (!confirm('למחוק? (אפשר לבטל רק אם לא שומרים)')) return;
+    const ks = b.dataset.del.split('.'), i = +ks.pop(); getAt(ks.join('.')).splice(i, 1); setDirty(); paneContent();
+  });
+  p.querySelectorAll('[data-addi]').forEach(b => b.onclick = () => {
+    const s = getAt(b.dataset.addi); (s.items = s.items || []).push({ id: newId('i'), k: 's', t: 'פריט חדש' });
+    openEd.add(b.dataset.addi); setDirty(); paneContent();
+  });
+  p.querySelectorAll('[data-adds]').forEach(b => b.onclick = () => {
+    const ks = b.dataset.adds.split('.'), last = ks.pop(), parent = getAt(ks.join('.'));
+    (parent[last] = parent[last] || []).push({ id: newId('s'), t: 'סעיף חדש', items: [] });
+    openEd.add(b.dataset.adds + '.' + (parent[last].length - 1)); setDirty(); paneContent();
+  });
+  const aa = $('addArea'); if (aa) aa.onclick = () => {
+    W.areas.push({ id: newId('a'), t: 'תחום חדש', d: '', tint: TINTS[W.areas.length % TINTS.length], secs: [] });
+    openEd.add('areas.' + (W.areas.length - 1)); setDirty(); paneContent();
+  };
+  const st = $('stagesTa'); if (st) st.oninput = () => { W.stages = st.value.split('\n').map(x => x.trim()).filter(Boolean); setDirty(); };
+  p.querySelectorAll('[data-up]').forEach(el => el.onchange = () => uploadDoc(el.dataset.up, [...el.files], p.querySelector(`[data-prog="${el.dataset.up}"]`)));
+}
+
+/* ---------- document upload (PDF pages are turned into images in the browser) ---------- */
+async function ensurePdf() {
+  if (window.pdfjsLib) return window.pdfjsLib;
+  await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
+  window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  return window.pdfjsLib;
+}
+async function pdfToJpegs(file, onPage) {
+  const lib = await ensurePdf();
+  const pdf = await lib.getDocument({ data: await file.arrayBuffer() }).promise;
+  const out = [], text = [];
+  for (let n = 1; n <= pdf.numPages; n++) {
+    onPage(n, pdf.numPages);
+    const page = await pdf.getPage(n);
+    const v1 = page.getViewport({ scale: 1 }), scale = Math.min(3, 1400 / v1.width);
+    const vp = page.getViewport({ scale });
+    const cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+    const ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+    await page.render({ canvasContext: ctx, viewport: vp }).promise;
+    out.push(await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.82)));
+    try { const tc = await page.getTextContent(); text.push(tc.items.map(x => x.str).join(' ')); } catch (e) {}
+  }
+  return { blobs: out, text: text.join(' ').replace(/\s+/g, ' ').trim() };
+}
+async function uploadDoc(path, files, prog) {
+  if (!files.length) return;
+  const it = getAt(path); it.key = it.key || it.id;
+  const say = t => { if (prog) prog.textContent = t; };
+  try {
+    let blobs = [], text = '';
+    files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    for (const f of files) {
+      if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
+        const r = await pdfToJpegs(f, (n, t) => say(`ממיר את ה-PDF לתמונות: עמוד ${n} מתוך ${t}`));
+        blobs.push(...r.blobs); text += ' ' + r.text;
+      } else blobs.push(f);
+    }
+    const stamp = Date.now().toString(36), names = [];
+    for (let i = 0; i < blobs.length; i++) {
+      say(`מעלה עמוד ${i + 1} מתוך ${blobs.length}`);
+      const name = `${it.key}-${stamp}-${i + 1}.jpg`;
+      await M.stM.uploadBytes(M.stM.ref(M.st, 'docs/' + name), blobs[i], { contentType: blobs[i].type || 'image/jpeg' });
+      names.push(name);
+    }
+    it.pages = names;
+    if (text.trim()) { TX[it.key] = text.trim(); txDirty = true; }
+    setDirty(); say(`הועלו ${names.length} עמודים. לחצי על "שמירת התוכן" כדי לפרסם.`);
+    setTimeout(paneContent, 1200);
+  } catch (e) {
+    say('ההעלאה נכשלה: ' + (e.code || e.message));
+  }
+}
+
+/* ---------- daily questions ---------- */
+function paneQuestions() {
+  const p = $('pane'), QS = W.questions = W.questions || [];
+  p.innerHTML = `<p class="muted">כל יום מוצגת שאלה אחת לפי הסדר, ובסוף הרשימה מתחילים מחדש. התשובה הנכונה מסומנת בעיגול.</p>
+   ${QS.map((q, i) => det('q.' + i, (i + 1) + '. ' + esc(q.q), `
+     <label class="fl">השאלה<textarea data-p="questions.${i}.q" rows="2">${esc(q.q)}</textarea></label>
+     ${[0, 1, 2, 3].map(o => `<div class="bar2"><input type="radio" name="a${i}" data-a="${i}" value="${o}" ${q.a === o ? 'checked' : ''} aria-label="תשובה נכונה"><input class="field" style="flex:1" data-p="questions.${i}.o.${o}" value="${esc(q.o[o] || '')}" placeholder="תשובה ${o + 1}"></div>`).join('')}
+     <label class="fl">הסבר שמוצג אחרי המענה<textarea data-p="questions.${i}.e" rows="3">${esc(q.e)}</textarea></label>
+     <div class="bar2"><button class="sm" type="button" data-mv="questions.${i}" data-d="-1">למעלה</button><button class="sm" type="button" data-mv="questions.${i}" data-d="1">למטה</button><button class="sm dan" type="button" data-del="questions.${i}">מחיקה</button></div>`)).join('')}
+   <button class="sm" type="button" id="addQ">+ הוספת שאלה</button>`;
+  p.querySelectorAll('details.ed').forEach(d => d.ontoggle = () => { d.open ? openEd.add(d.dataset.ed) : openEd.delete(d.dataset.ed); });
+  p.querySelectorAll('[data-p]').forEach(el => el.oninput = () => { setAt(el.dataset.p, el.value); setDirty(); });
+  p.querySelectorAll('[data-a]').forEach(el => el.onchange = () => { QS[+el.dataset.a].a = +el.value; setDirty(); });
+  p.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => { const i = +b.dataset.mv.split('.')[1], j = i + +b.dataset.d; if (j < 0 || j >= QS.length) return; [QS[i], QS[j]] = [QS[j], QS[i]]; setDirty(); paneQuestions(); });
+  p.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { if (!confirm('למחוק את השאלה?')) return; QS.splice(+b.dataset.del.split('.')[1], 1); setDirty(); paneQuestions(); });
+  $('addQ').onclick = () => { QS.push({ q: 'שאלה חדשה', o: ['', '', '', ''], a: 0, e: '' }); openEd.add('q.' + (QS.length - 1)); setDirty(); paneQuestions(); };
+}
+
+/* ---------- import / backup ---------- */
+function download(name, text) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name; a.click();
+}
+function paneImport() {
+  const p = $('pane');
+  p.innerHTML = `
+   <section class="card2"><h2>ייבוא ראשוני: חבילת התוכן והמסמכים</h2>
+    <p>כאן מעלים פעם אחת את קובץ ה-zip שקיבלת מ-Claude. הוא כולל את כל התוכן, טקסט המסמכים לחיפוש והמסמכים עצמם.</p>
+    <p class="muted">הייבוא מחליף את כל התוכן הקיים. ההעלאה יכולה לקחת כמה דקות. אל תסגרי את הדף עד שמופיעה הודעת סיום.</p>
+    <input type="file" id="zipIn" accept=".zip,application/zip">
+    <span class="prog" id="zipProg"></span>
+   </section>
+   <section class="card2"><h2>גיבוי</h2>
+    <p class="muted">הורדת עותק של כל התוכן כקובץ. כדאי לשמור גיבוי לפני שינויים גדולים. אפשר גם לשלוח את הקובץ ל-Claude כדי שיערוך אותו.</p>
+    <div class="bar2"><button class="sm" id="exp" type="button">הורדת גיבוי של התוכן</button><button class="sm" id="expT" type="button">הורדת טקסט המסמכים</button></div>
+   </section>
+   <section class="card2"><h2>טעינת קובץ תוכן</h2>
+    <p class="muted">טעינת קובץ תוכן (content.json) שקיבלת מ-Claude או מגיבוי. הקובץ מחליף את כל התוכן, והמסמכים שכבר הועלו נשארים.</p>
+    <input type="file" id="jsonIn" accept=".json,application/json"><span class="prog" id="jsonProg"></span>
+   </section>`;
+  $('exp').onclick = () => download('content.json', JSON.stringify(W, null, 1));
+  $('expT').onclick = () => download('text.json', JSON.stringify(TX, null, 1));
+  $('jsonIn').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const c = JSON.parse(await f.text());
+      if (!Array.isArray(c.areas)) throw new Error('הקובץ אינו קובץ תוכן של האתר');
+      if (!confirm('להחליף את כל התוכן בתוכן מהקובץ ולשמור?')) return;
+      W = c; delete W.isPublic; await save(); $('jsonProg').textContent = 'התוכן נטען ונשמר.';
+    } catch (er) { $('jsonProg').textContent = 'הטעינה נכשלה: ' + er.message; }
+  };
+  $('zipIn').onchange = e => importZip(e.target.files[0]);
+}
+async function importZip(file) {
+  if (!file) return;
+  const say = t => { $('zipProg').textContent = t; };
+  try {
+    say('פותח את הקובץ…');
+    if (!window.JSZip) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');
+    const zip = await window.JSZip.loadAsync(file);
+    const find = n => Object.values(zip.files).find(f => !f.dir && f.name.split('/').pop() === n);
+    const cf = find('content.json'); if (!cf) throw new Error('בקובץ אין content.json');
+    const content = JSON.parse(await cf.async('string'));
+    const tf = find('text.json'); const text = tf ? JSON.parse(await tf.async('string')) : {};
+    const imgs = Object.values(zip.files).filter(f => !f.dir && /(^|\/)docs\/[^/]+\.(jpe?g|png)$/i.test(f.name));
+    if (!confirm(`בחבילה ${imgs.length} עמודי מסמכים. להעלות ולהחליף את כל התוכן?`)) return say('בוטל.');
+    let n = 0;
+    const queue = [...imgs];
+    const worker = async () => {
+      while (queue.length) {
+        const f = queue.shift(), name = f.name.split('/').pop();
+        const blob = await f.async('blob');
+        await M.stM.uploadBytes(M.stM.ref(M.st, 'docs/' + name), blob, { contentType: /png$/i.test(name) ? 'image/png' : 'image/jpeg' });
+        say(`מעלה מסמכים: ${++n} מתוך ${imgs.length}`);
+      }
+    };
+    await Promise.all([worker(), worker(), worker(), worker()]);
+    W = content; delete W.isPublic; TX = text; txDirty = true;
+    say('שומר את התוכן…');
+    await save();
+    say(`הייבוא הסתיים: ${imgs.length} עמודים הועלו והתוכן נשמר.`);
+  } catch (er) { say('הייבוא נכשל: ' + (er.code || er.message)); }
+}
+
+/* ---------- advanced ---------- */
+function paneAdvanced() {
+  const p = $('pane');
+  p.innerHTML = `<p class="muted">עריכה ישירה של כל התוכן (כולל רשימת הקריאה ונהלי החירום) בפורמט JSON. מתאים לשינויים שאין להם מקום בלשוניות האחרות. טעות בתחביר תמנע שמירה, ושום דבר לא יישבר.</p>
+   <textarea class="json fl" id="js" spellcheck="false"></textarea><span class="prog" id="jsErr"></span>`;
+  const ta = $('js'); ta.value = JSON.stringify(W, null, 1);
+  ta.oninput = () => {
+    try { const c = JSON.parse(ta.value); if (!Array.isArray(c.areas)) throw new Error('חסר areas'); W = c; $('jsErr').textContent = ''; setDirty(); }
+    catch (e) { $('jsErr').textContent = 'שגיאה: ' + e.message; $('saveBtn').disabled = true; }
+  };
+}
+
+/* ---------- save ---------- */
+async function save() {
+  const { doc, writeBatch } = M.fsM;
+  W.updated = new Date().toISOString();
+  const b = writeBatch(M.db);
+  b.set(doc(M.db, 'content', 'main'), { json: JSON.stringify(W) });
+  b.set(doc(M.db, 'content', 'public'), { json: JSON.stringify(stripPublic(W)) });
+  if (txDirty) b.set(doc(M.db, 'content', 'text'), { json: JSON.stringify(TX) });
+  await b.commit();
+  txDirty = false; setDirty(false);
+}
+$('saveBtn').onclick = async () => {
+  const btn = $('saveBtn'); btn.disabled = true; $('dirty').textContent = 'שומר…';
+  try { await save(); $('dirty').textContent = 'נשמר'; }
+  catch (e) { $('dirty').textContent = 'השמירה נכשלה: ' + (e.code || e.message); btn.disabled = false; }
+};
+
+boot();

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>מרכז הידע למתמחה</title>
+<meta name="description" content="מרכז הידע למתמחה בפסיכיאטריה, כפר שאול">
+<meta name="theme-color" content="#BFE2F6">
+<meta name="color-scheme" content="only light">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="מרכז הידע">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Assistant:wght@400;600;700&family=Heebo:wght@300;500;800&display=swap">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="app" id="app" dir="rtl" lang="he"><div class="spin" aria-label="טוען"></div></div>
+
+<button id="mode" type="button" hidden></button>
+
+<nav class="nav" id="nav" dir="rtl" lang="he" hidden><div>
+  <button id="navHome" type="button"><span class="circ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg></span>בית</button>
+  <button id="navTrack" type="button"><span class="circ"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7a3.5 3.5 0 000-7H9a3.5 3.5 0 010-7h7"/></svg></span>תוכנית התמחות</button>
+  <button class="sos" id="navSos" type="button"><span class="circ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z"/></svg></span><span id="sosLbl">לחצן מצוקה</span></button>
+</div></nav>
+
+<div class="sheet" id="sheet" dir="rtl" lang="he" hidden>
+  <div class="panel" role="dialog" aria-labelledby="sosT">
+    <h2 id="sosT">קו מצוקה</h2>
+    <div class="num" id="sosNum"></div>
+    <a class="call" id="sosCall" href="#">חייגו עכשיו</a>
+    <button class="ghost" id="sosCopy" type="button">העתקת המספר</button>
+    <button class="ghost" id="sosDoc" type="button">תמצית פעולות במקרי חירום</button>
+    <button class="ghost" id="sosClose" type="button">חזרה</button>
+    <p class="muted">אם החיוג לא נפתח אוטומטית, חייגו את המספר ידנית.</p>
+  </div>
+</div>
+
+<script type="module" src="js/app.js"></script>
+<script>
+if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+</script>
+</body>
+</html>

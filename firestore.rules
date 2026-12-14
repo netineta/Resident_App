@@ -1,0 +1,37 @@
+rules_version = '2';
+// כללי אבטחה למסד הנתונים (Firestore). מדביקים אותם במסוף Firebase, ראי SETUP.md.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
+    function myEmail() { return request.auth.token.email.lower(); }
+    function isAdmin() { return signedIn() && exists(/databases/$(database)/documents/admins/$(myEmail())); }
+    function isApproved() { return isAdmin() || (signedIn() && exists(/databases/$(database)/documents/allowed/$(myEmail()))); }
+
+    // מנהלים: כל אחד יכול לבדוק רק את עצמו
+    match /admins/{email} {
+      allow get: if signedIn() && email == myEmail();
+      allow read, write: if isAdmin();
+    }
+    // מתמחים מאושרים
+    match /allowed/{email} {
+      allow get: if signedIn() && email == myEmail();
+      allow read, write: if isAdmin();
+    }
+    // בקשות גישה: משתמש מחובר יוצר בקשה רק בשם עצמו
+    match /requests/{uid} {
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.keys().hasOnly(['email', 'name', 'at']);
+      allow read, delete: if isAdmin();
+    }
+    // תוכן: הגרסה הציבורית פתוחה לכולם, התוכן המלא למאושרים בלבד
+    match /content/public {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /content/{id} {
+      allow read: if id != 'public' && isApproved();
+      allow write: if isAdmin();
+    }
+  }
+}

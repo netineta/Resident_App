@@ -1,0 +1,21 @@
+rules_version = '2';
+// כללי אבטחה לאחסון המסמכים (Storage). מדביקים אותם במסוף Firebase, ראי SETUP.md.
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
+    function myEmail() { return request.auth.token.email.lower(); }
+    function isAdmin() { return signedIn() && firestore.exists(/databases/(default)/documents/admins/$(myEmail())); }
+    function isApproved() { return isAdmin() || (signedIn() && firestore.exists(/databases/(default)/documents/allowed/$(myEmail()))); }
+
+    match /docs/{file} {
+      allow read: if isApproved();
+      allow write: if isAdmin()
+        && request.resource.size < 15 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+      allow delete: if isAdmin();
+    }
+    match /{all=**} {
+      allow read, write: if false;
+    }
+  }
+}

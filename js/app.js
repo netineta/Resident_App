@@ -1,0 +1,403 @@
+// מרכז הידע למתמחה: האפליקציה הראשית.
+import * as FB from './fb.js';
+import { esc } from './shared.js';
+
+/* ---------- state ---------- */
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('myh:' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('myh:' + k, JSON.stringify(v)); } catch (e) {} },
+  del(k) { try { localStorage.removeItem('myh:' + k); } catch (e) {} },
+};
+let C = null;              // content
+let TXT = {};              // document text for search (members only)
+let mode = 'guest';        // 'guest' | 'member'
+let role = '';             // 'admin' | 'approved'
+let user = null;
+let checks = store.get('checks', {});
+let stages = store.get('stages', {});
+let track = store.get('track', null) || {
+  start: '', example: true, rots: [
+    { n: 'מחלקה סגורה', m: 12, done: false }, { n: 'מחלקה פתוחה', m: 6, done: false }, { n: 'מרפאה', m: 12, done: false },
+    { n: 'פסיכיאטריה של הילד והמתבגר', m: 6, done: false }, { n: 'נוירולוגיה', m: 3, done: false }, { n: 'מדעי יסוד', m: 6, done: false }],
+};
+let view = { name: 'home' }, stack = [];
+const app = document.getElementById('app');
+const $ = id => document.getElementById(id);
+
+/* ---------- navigation (with the phone's back button) ---------- */
+history.replaceState({ d: 0 }, '');
+function go(v) { stack.push(view); view = v; history.pushState({ d: stack.length }, ''); render(); scrollTo(0, 0); }
+function back() { if (stack.length) history.back(); else home(); }
+function home() { if (stack.length) history.go(-stack.length); else { view = { name: 'home' }; render(); scrollTo(0, 0); } }
+addEventListener('popstate', e => {
+  const d = (e.state && e.state.d) || 0;
+  if (d >= stack.length) return;
+  let v; while (stack.length > d) v = stack.pop();
+  view = v || { name: 'home' };
+  $('sheet').hidden = true;
+  render(); scrollTo(0, 0);
+});
+
+/* ---------- content helpers ---------- */
+function eachItem(cb) {
+  const walk = (a, s) => { (s.items || []).forEach(it => cb(it, s, a)); (s.sub || []).forEach(x => walk(a, x)); };
+  C.areas.forEach(a => a.secs.forEach(s => walk(a, s)));
+}
+function findItem(id) { let r; eachItem(it => { if (!r && (it.id === id || it.key === id)) r = it; }); return r; }
+
+/* ---------- render ---------- */
+function render() {
+  $('navHome').className = view.name === 'home' ? 'on' : '';
+  $('navTrack').className = view.name === 'track' ? 'on' : '';
+  document.body.classList.toggle('home', view.name === 'home');
+  if (view.name !== 'area') delete app.dataset.tint;
+  ({ home: renderHome, area: renderArea, doc: renderDoc, read: renderRead, track: renderTrack }[view.name] || renderHome)();
+}
+
+const bannerHtml = (big) => `<header class="banner ${big ? 'big' : ''}"><div class="glow"></div><div class="cloud a"></div><div class="cloud b"></div><div class="cloud c"></div>
+  <h1 class="brand"><b>מרכז הידע</b><span>למתמחה</span></h1><p>פסיכיאטריה · כפר שאול</p></header>`;
+
+function renderHome() {
+  app.innerHTML = `
+  <div>
+   ${bannerHtml()}
+   <section class="road" aria-label="מסלול ההתמחות"><div class="stops">${C.stages.map((n, i) => `<button class="stop ${stages[i] ? 'done' : ''}" type="button" data-st="${i}" aria-pressed="${!!stages[i]}"><i class="dot"></i>${esc(n)}</button>`).join('')}</div></section>
+  </div>
+  ${mode === 'guest' ? `<div class="guestbar"><span>מצב הדגמה: המסמכים פתוחים למתמחים מחוברים</span>${FB.enabled ? '<button type="button" id="toLogin">כניסה</button>' : ''}</div>` : ''}
+  <input class="search" id="q" type="search" placeholder="חיפוש נוהל, פורמט או מסמך" aria-label="חיפוש">
+  <div id="results" class="sec" hidden></div>
+  <div id="main" style="display:flex;flex-direction:column;gap:20px">
+   <div class="grid">${C.areas.map(a => `<button class="card t-${esc(a.tint)}" data-go="${esc(a.id)}"><b>${esc(a.t)}</b></button>`).join('')}</div>
+   <section class="panel" id="dq"></section>
+   <div class="acct" id="acct"></div>
+  </div>`;
+  app.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go({ name: 'area', id: b.dataset.go }));
+  app.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { const i = b.dataset.st; stages[i] = !stages[i]; store.set('stages', stages); b.classList.toggle('done', stages[i]); b.setAttribute('aria-pressed', stages[i]); });
+  const q = $('q'); q.oninput = () => search(q.value.trim());
+  const tl = $('toLogin'); if (tl) tl.onclick = () => { store.del('guest'); showGate(); };
+  renderDQ(); renderAcct();
+}
+
+function renderAcct() {
+  const el = $('acct'); if (!el) return;
+  if (mode !== 'member') { el.innerHTML = ''; return; }
+  el.innerHTML = `<span>${esc(user.displayName || user.email)}</span>${role === 'admin' ? '<a href="admin.html">ניהול</a>' : ''}<button type="button" id="out">התנתקות</button>`;
+  $('out').onclick = async () => { await FB.signOutUser(); store.del('content'); location.reload(); };
+}
+
+function search(s) {
+  const res = $('results'), main = $('main');
+  if (!s) { res.hidden = true; main.hidden = false; return; }
+  main.hidden = true; res.hidden = false;
+  const hits = [], low = s.toLowerCase();
+  eachItem((it, sec, a) => { if ((it.t + ' ' + sec.t + ' ' + (TXT[it.key] || '')).toLowerCase().includes(low)) hits.push({ a, sec, it }); });
+  (C.books || []).forEach((c, ci) => c.b.forEach(b => { if (b.join(' ').toLowerCase().includes(low)) hits.push({ a: { id: 'read', t: 'רשימת קריאה מומלצת' }, sec: { t: c.t }, it: { t: b[0], id: ci, k: 'b' } }); }));
+  res.innerHTML = hits.length ? hits.map(h => `<button class="item res" data-a="${esc(h.a.id)}" data-i="${esc(h.it.id)}" data-f="${h.it.k === 'f' && !h.it.locked ? 1 : ''}">${esc(h.it.t)}<small>${esc(h.a.t)}${h.sec.t ? ' · ' + esc(h.sec.t) : ''}</small></button>`).join('') : '<p class="muted">לא נמצאו תוצאות. נסו מילה אחרת.</p>';
+  res.querySelectorAll('button').forEach(b => b.onclick = () => b.dataset.a === 'read' ? go({ name: 'read', open: b.dataset.i }) : b.dataset.f ? go({ name: 'doc', id: b.dataset.i }) : go({ name: 'area', id: b.dataset.a, open: b.dataset.i }));
+  const sb = document.createElement('div'); sb.innerHTML = '<button class="back" type="button">חזרה</button>'; res.prepend(sb);
+  sb.firstChild.onclick = () => { $('q').value = ''; search(''); };
+}
+
+/* ---------- daily question ---------- */
+let dqOpen = false;
+function renderDQ() {
+  const QS = C.questions || [], el = $('dq');
+  if (!QS.length) { el.hidden = true; return; }
+  const day = Math.floor((Date.now() + 3 * 3600e3) / 864e5), Q = QS[day % QS.length];
+  const order = Q.o.map((_, i) => i).sort((x, y) => ((x * 7 + day) % 4) - ((y * 7 + day) % 4));
+  const saved = store.get('dq', {}), ans = saved.day === day ? saved.ans : null;
+  if (!dqOpen) {
+    el.className = 'dq-closed' + (ans === null ? ' new' : ' done');
+    el.innerHTML = `<button class="dqbtn" type="button"><span class="qm">${ans === null ? '?' : '✓'}</span><span class="dqt"><span class="eyebrow">השאלה היומית</span><b>${ans === null ? 'שאלה חדשה מחכה לך' : 'ענית על השאלה של היום'}</b></span><span class="cta">${ans === null ? 'לענות' : 'לצפייה'}</span></button>`;
+    el.querySelector('button').onclick = () => { dqOpen = true; renderDQ(); };
+    return;
+  }
+  el.className = 'panel dq-open';
+  el.innerHTML = `<div class="dqhead"><span class="qm">?</span><span class="eyebrow">השאלה היומית</span></div><h3>${esc(Q.q)}</h3>
+   <div class="opts">${order.map((i, n) => `<button class="opt ${ans !== null ? (i === Q.a ? 'ok' : i === ans ? 'no' : '') : ''}" data-i="${i}" ${ans !== null ? 'disabled' : ''}><span class="ltr">${'אבגדהו'[n]}</span><span>${esc(Q.o[i])}</span></button>`).join('')}</div>
+   ${ans !== null ? `<p class="expl"><b>${ans === Q.a ? 'נכון.' : 'לא מדויק.'}</b> ${esc(Q.e)}</p><p class="muted">שאלה חדשה תופיע מחר.</p>` : ''}`;
+  el.querySelectorAll('.opt').forEach(b => b.onclick = () => { store.set('dq', { day, ans: +b.dataset.i }); renderDQ(); });
+  const cl = document.createElement('button'); cl.className = 'ghost'; cl.type = 'button'; cl.textContent = 'סגירה'; cl.onclick = () => { dqOpen = false; renderDQ(); }; el.append(cl);
+}
+
+/* ---------- areas ---------- */
+const BOOKSVG = '<svg class="bk" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2z"/><path d="M12 6v14"/></svg>';
+const openSecs = {};
+const lockedHtml = it => `<div class="item file locked" id="${esc(it.id)}"><span>${esc(it.t)}</span><span class="lock">למתמחים בלבד</span></div>`;
+function rowHtml(it) {
+  if (it.locked) return lockedHtml(it);
+  const id = esc(it.id);
+  switch (it.k) {
+    case 'p': return `<button class="item file" id="${id}" data-pg="${esc(it.pg)}"><span class="ft">${BOOKSVG}${esc(it.t)}</span><small>פתיחה</small></button>`;
+    case 'l': return `<a class="item file" id="${id}" href="${esc(it.u)}" target="_blank" rel="noopener"><span>${esc(it.t)}</span><small>קישור חיצוני</small></a>`;
+    case 'n': return `<div class="item info" id="${id}"><span><b>${esc(it.t)}</b><br><span class="muted">${(it.lines || []).map(esc).join('<br>')}</span></span><a class="tel" dir="ltr" href="tel:${esc(it.num)}">${esc(it.num)}</a></div>`;
+    case 'c': {
+      const docBtn = it.doc && mode === 'member' ? `<button class="x" type="button" data-doc="${esc(it.doc)}">פתיחת המסמך</button>` : '';
+      return `<label class="item"><input type="checkbox" id="${id}" ${checks[it.id] ? 'checked' : ''}><span style="flex:1">${esc(it.t)}${it.tel ? `<br><a class="tel sm" dir="ltr" href="tel:${esc(it.tel)}">${esc(it.telTxt || it.tel)}</a>` : ''}</span>${docBtn}</label>`;
+    }
+    case 'f': {
+      const n = (it.pages || []).length;
+      return `<button class="item file" id="${id}" data-doc="${id}"><span>${esc(it.t)}</span><small>${it.key !== 'emerg' && n > 1 ? n + ' עמודים' : 'פתיחה'}</small></button>`;
+    }
+    default: return `<div class="item soon" id="${id}"><span>${esc(it.t)}</span><span class="pill">בקרוב</span></div>`;
+  }
+}
+function secHtml(s, key, nested) {
+  const cs = (s.items || []).filter(i => i.k === 'c');
+  const body = `${s.note ? `<p class="note">${esc(s.note)}</p>` : ''}${(s.items || []).map(rowHtml).join('')}${(s.sub || []).map((x, k) => secHtml(x, key + 's' + k, 1)).join('')}` || '<p class="muted">התוכן יתווסף בקרוב.</p>';
+  const head = s.h ? `<h2>${esc(s.h)}</h2>` : '';
+  if (cs.length || s.fold || nested) {
+    const n = cs.filter(i => checks[i.id]).length, hasOpen = (s.items || []).some(i => i.id === view.open);
+    return `${head}<details class="fold ${cs.length ? 'cl' : ''}" data-k="${key}" ${openSecs[key] || hasOpen ? 'open' : ''}><summary><span class="ft">${cs.length ? '<i class="ck"></i>' : ''}${esc(s.t)}</span><span class="cnt muted">${cs.length ? n + '/' + cs.length : ''}</span>${cs.length ? `<span class="bar"><i style="width:${n / cs.length * 100}%"></i></span>` : ''}</summary><div class="sec fbody">${body}</div></details>`;
+  }
+  return `${head}<section class="sec">${s.t ? `<h2>${esc(s.t)}</h2>` : ''}${body}</section>`;
+}
+function renderArea() {
+  const a = C.areas.find(x => x.id === view.id);
+  if (!a) return renderHome();
+  app.dataset.tint = a.tint;
+  app.innerHTML = `<div class="top"><button class="back" id="bk">חזרה</button><h1>${esc(a.t)}</h1></div>${mode === 'guest' ? '<p class="note">במצב הדגמה המסמכים נעולים. כניסה עם חשבון מאושר פותחת אותם.</p>' : ''}${a.secs.map((s, si) => secHtml(s, a.id + si)).join('')}`;
+  $('bk').onclick = back;
+  app.querySelectorAll('[data-doc]').forEach(b => b.onclick = e => { e.preventDefault(); go({ name: 'doc', id: b.dataset.doc }); });
+  app.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => go({ name: b.dataset.pg }));
+  app.querySelectorAll('details.fold').forEach(d => d.ontoggle = () => { openSecs[d.dataset.k] = d.open; });
+  app.querySelectorAll('input[type=checkbox]').forEach(c => c.onchange = () => {
+    checks[c.id] = c.checked; store.set('checks', checks);
+    const d = c.closest('details.fold'); if (!d) return;
+    const all = [...d.querySelectorAll(':scope > .fbody > label input[type=checkbox]')], n = all.filter(x => x.checked).length;
+    const cnt = d.querySelector(':scope > summary .cnt'), bar = d.querySelector(':scope > summary .bar i');
+    if (cnt) cnt.textContent = n + '/' + all.length; if (bar) bar.style.width = (n / all.length * 100) + '%';
+  });
+  if (view.open) { const el = document.getElementById(view.open); if (el) el.scrollIntoView({ block: 'center' }); }
+}
+
+/* ---------- documents ---------- */
+function renderDoc() {
+  const it = findItem(view.id);
+  if (!it || it.locked || mode !== 'member') {
+    app.innerHTML = `<div class="top"><button class="back" id="bk">חזרה</button><h1 class="small">${esc(it ? it.t : 'מסמך')}</h1></div><p class="note">המסמך פתוח רק למתמחים מחוברים.</p>`;
+    $('bk').onclick = back; return;
+  }
+  if (it.key === 'emerg' && C.emerg) return renderEmerg();
+  const pages = it.pages || [];
+  app.innerHTML = `<div class="top"><button class="back" id="bk">חזרה</button><h1 class="small">${esc(it.t)}</h1></div>
+  <div class="zbar"><button class="ghost" id="zo" type="button" aria-label="הקטנה">−</button><b id="zl">100%</b><button class="ghost" id="zi" type="button" aria-label="הגדלה">+</button><span class="muted">אפשר גם לצבוט בשתי אצבעות, ולגרור כדי לזוז</span></div>
+  <div class="viewer" id="vw"><div class="vin" id="vin">${pages.length ? pages.map((p, i) => `<img data-p="${esc(p)}" alt="${esc(it.t)}, עמוד ${i + 1}" draggable="false">`).join('') : '<p class="muted" style="padding:16px">המסמך עדיין לא הועלה.</p>'}</div></div>`;
+  $('bk').onclick = back;
+  // load pages in order, a few at a time
+  const imgs = [...app.querySelectorAll('img[data-p]')];
+  (async () => { for (const im of imgs) { try { im.src = await FB.docUrl(im.dataset.p); } catch (e) { im.replaceWith(Object.assign(document.createElement('p'), { className: 'err', textContent: 'לא הצלחתי לטעון עמוד. בדקו את החיבור ונסו שוב.' })); } } })();
+  const vw = $('vw'), vin = $('vin'), zl = $('zl');
+  let z = 1;
+  const setZ = (nz, cx, cy) => {
+    nz = Math.max(1, Math.min(6, nz)); const r = vw.getBoundingClientRect(); if (cx == null) { cx = r.width / 2; cy = Math.min(r.height, innerHeight) / 2; }
+    const fx = (vw.scrollLeft + cx) / vin.offsetWidth, fy = (vw.scrollTop + cy) / vin.offsetHeight;
+    z = nz; vin.style.width = (z * 100) + '%'; zl.textContent = Math.round(z * 100) + '%';
+    vw.classList.toggle('boxed', z > 1);
+    vw.scrollLeft = fx * vin.offsetWidth - cx; vw.scrollTop = fy * vin.offsetHeight - cy;
+  };
+  $('zi').onclick = () => setZ(z * 1.5);
+  $('zo').onclick = () => setZ(z / 1.5);
+  let d0 = 0, z0 = 1; const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  vw.addEventListener('touchstart', e => { if (e.touches.length === 2) { d0 = dist(e.touches); z0 = z; } }, { passive: true });
+  vw.addEventListener('touchmove', e => {
+    if (e.touches.length === 2 && d0) {
+      e.preventDefault(); const r = vw.getBoundingClientRect();
+      setZ(z0 * dist(e.touches) / d0, (e.touches[0].clientX + e.touches[1].clientX) / 2 - r.left, (e.touches[0].clientY + e.touches[1].clientY) / 2 - r.top);
+    }
+  }, { passive: false });
+  vw.addEventListener('touchend', e => { if (e.touches.length < 2) d0 = 0; }, { passive: true });
+  let drag = null;
+  vw.addEventListener('mousedown', e => { if (z <= 1) return; drag = { x: e.clientX, y: e.clientY, l: vw.scrollLeft, t: vw.scrollTop }; e.preventDefault(); });
+  window.onmousemove = e => { if (drag && vw.isConnected) { vw.scrollLeft = drag.l - (e.clientX - drag.x); vw.scrollTop = drag.t - (e.clientY - drag.y); } };
+  window.onmouseup = () => { drag = null; };
+}
+
+function renderEmerg() {
+  const E = C.emerg;
+  const fmt = s => esc(s).replace(/\(([^)]*)\)/g, (m, x) => /^[\d\-\s]+$/.test(x) ? `<b class="ph">${x}</b>` : `<small>(${x})</small>`);
+  const ol = a => `<ol class="steps">${a.map(x => `<li><span>${fmt(x)}</span></li>`).join('')}</ol>`;
+  app.innerHTML = `<div class="top"><button class="back" id="bk">חזרה</button><h1 class="small">תמצית פעולות ראשוניות במקרי חירום כפ"ש</h1></div>
+  <p class="note"><b>בכל מקרה – נוהל הפעולה המחייב הוא הנוהל המפורט.</b><br>התקציר כתוב בלשון זכר מטעמי נוחות בלבד.</p>
+  <section class="panel"><h2>תקשורת בשעת חירום – כפ"ש</h2><div class="contacts">${E.contacts.map(c => `<p><span>${esc(c[0])}</span><b>${esc(c[1])}</b></p>`).join('')}</div></section>
+  <section class="sec em">${E.secs.map(s => `<details class="item"><summary><span>${esc(s.t)}</span></summary>
+    ${s.sub ? `<p class="sub">${esc(s.sub)}</p>` : ''}${s.s ? ol(s.s) : ''}
+    ${(s.parts || []).map(p => `<h3>${esc(p.t)}</h3>${p.p ? `<p>${fmt(p.p)}</p>` : ''}${p.s ? ol(p.s) : ''}`).join('')}</details>`).join('')}</section>`;
+  $('bk').onclick = back;
+}
+
+/* ---------- reading list ---------- */
+function renderRead() {
+  const B = C.books || [];
+  app.innerHTML = `<div class="top"><button class="back" id="bk">חזרה</button><h1 class="small rh">${BOOKSVG}רשימת קריאה מומלצת</h1></div>
+  <p class="muted">לחצו על קטגוריה כדי לראות את הספרים שבה.</p>
+  ${B.map((c, i) => `<details class="fold" ${view.open == i ? 'open' : ''}><summary><span class="ft">${esc(c.t)}</span><span class="cnt muted">${c.b.length} ספרים</span></summary>
+    <div class="fbody books">${c.b.map(b => `<div class="book"><b>${esc(b[0])}</b>${b[1] ? `<span class="en" dir="ltr">${esc(b[1])}</span>` : ''}<span class="muted">${esc(b[2])}</span></div>`).join('')}</div></details>`).join('')}`;
+  $('bk').onclick = back;
+}
+
+/* ---------- personal track ---------- */
+function addMonths(d, m) { const x = new Date(d); const day = x.getDate(); x.setMonth(x.getMonth() + m); if (x.getDate() !== day) x.setDate(0); return x; }
+const MONTHS = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'];
+const fmtD = d => d.toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit', year: 'numeric' });
+const durTxt = r => r.m + (r.u === 'd' ? ' ימים' : ' חודשים');
+function saveTrack() { track.example = false; store.set('track', track); }
+let addBr = false;
+function renderTrack() {
+  const sy = track.start ? +track.start.slice(0, 4) : 0, sm = track.start ? +track.start.slice(5, 7) : 0;
+  let cur = track.start ? new Date(sy, sm - 1, 1) : null; const now = new Date(), Y = now.getFullYear();
+  const rows = track.rots.map((r, i) => {
+    let dates = durTxt(r), isNow = false;
+    if (cur) { const e = r.u === 'd' ? new Date(cur.getFullYear(), cur.getMonth(), cur.getDate() + r.m) : addMonths(cur, r.m); dates = fmtD(cur) + ' עד ' + fmtD(e) + ' · ' + durTxt(r); isNow = now >= cur && now < e; cur = e; }
+    return `<div class="item rot ${isNow ? 'now' : ''} ${r.br ? 'brk' : ''}">${r.br ? '' : `<input type="checkbox" id="rot${i}" data-i="${i}" ${r.done ? 'checked' : ''} aria-label="סימון השלמה: ${esc(r.n)}">`}
+      <div class="info"><b>${esc(r.n)}</b>${r.br ? '<span class="pill">הפסקה</span>' : ''}${isNow ? '<span class="pill">עכשיו</span>' : ''}<div class="dates">${dates}</div>
+      <div class="acts"><button class="x" type="button" data-mv="${i}" data-d="-1">למעלה</button><button class="x" type="button" data-mv="${i}" data-d="1">למטה</button><button class="x" type="button" data-del="${i}">הסרה</button></div></div></div>`;
+  }).join('');
+  const rr = track.rots.filter(r => !r.br), done = rr.filter(r => r.done).length;
+  const yrs = []; for (let y = Y - 10; y <= Y + 2; y++) yrs.push(y);
+  app.innerHTML = `<div class="top"><button class="back" id="bk">חזרה</button><h1>תוכנית התמחות</h1></div>
+  ${track.example ? '<p class="note">הרוטציות ומשכן כאן הן דוגמה. עדכנו אותן לפי התוכנית האישית שלכם.</p>' : ''}
+  <section class="panel"><b>תאריך תחילת ההתמחות</b>
+    <div class="row"><select class="field" id="sm" aria-label="חודש תחילת ההתמחות" style="flex:1 1 120px"><option value="">חודש</option>${MONTHS.map((m, i) => `<option value="${i + 1}" ${sm === i + 1 ? 'selected' : ''}>${m}</option>`).join('')}</select>
+    <select class="field" id="sy" aria-label="שנת תחילת ההתמחות" style="flex:1 1 100px"><option value="">שנה</option>${yrs.map(y => `<option ${sy === y ? 'selected' : ''}>${y}</option>`).join('')}</select></div>
+    <div class="bar"><i style="width:${rr.length ? done / rr.length * 100 : 0}%"></i></div>
+    <p class="muted">${done} מתוך ${rr.length} רוטציות הושלמו${cur ? ' · סיום משוער: ' + fmtD(cur) : ''}</p>
+    <p class="muted">התוכנית נשמרת בטלפון הזה בלבד.</p></section>
+  <section class="sec"><h2>רוטציות והפסקות</h2>${rows || '<p class="muted">עדיין אין רוטציות. הוסיפו את הראשונה למטה.</p>'}</section>
+  <form class="panel" id="add"><h3>הוספה למסלול</h3>
+    <p class="muted">רוטציה: כתבו את שמה. הפסקה: בחרו אחת מהאפשרויות, והתאריכים שאחריה יזוזו בהתאם.</p>
+    <div class="chips">${['חופשת לידה 1', 'חופשת לידה 2', 'מילואים', 'אחר'].map(n => `<button class="chip" type="button" data-n="${n}">${n}</button>`).join('')}</div>
+    <div class="row">
+    <input class="field" id="rn" placeholder="שם הרוטציה" required style="flex:2 1 160px" aria-label="שם">
+    <input class="field" id="rm" type="number" min="1" max="400" placeholder="משך" required style="flex:1 1 70px" aria-label="משך">
+    <select class="field" id="ru" aria-label="יחידת זמן" style="flex:1 1 90px"><option value="m">חודשים</option><option value="d">ימים</option></select>
+    <button class="btn" type="submit">הוספה</button></div></form>`;
+  addBr = false;
+  $('bk').onclick = back;
+  const setStart = () => { const m = $('sm').value, y = $('sy').value; if (m && y) { track.start = y + '-' + String(m).padStart(2, '0') + '-01'; saveTrack(); renderTrack(); } };
+  $('sm').onchange = setStart; $('sy').onchange = setStart;
+  app.querySelectorAll('.rot input').forEach(c => c.onchange = () => { track.rots[c.dataset.i].done = c.checked; saveTrack(); renderTrack(); });
+  app.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { track.rots.splice(b.dataset.del, 1); saveTrack(); renderTrack(); });
+  app.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => { const i = +b.dataset.mv, j = i + +b.dataset.d; if (j < 0 || j >= track.rots.length) return; const t = track.rots[i]; track.rots[i] = track.rots[j]; track.rots[j] = t; saveTrack(); renderTrack(); });
+  const rn = $('rn');
+  app.querySelectorAll('.chip').forEach(b => b.onclick = () => {
+    app.querySelectorAll('.chip').forEach(x => x.classList.remove('on')); b.classList.add('on'); addBr = true;
+    if (b.dataset.n === 'אחר') { rn.value = ''; rn.placeholder = 'שם ההפסקה'; rn.focus(); } else { rn.value = b.dataset.n; $('rm').focus(); }
+  });
+  $('add').onsubmit = e => {
+    e.preventDefault(); const n = rn.value.trim(), m = +$('rm').value; if (!n || !m) return;
+    const o = { n, m, done: false }; if ($('ru').value === 'd') o.u = 'd'; if (addBr) o.br = true; track.rots.push(o); saveTrack(); renderTrack();
+  };
+}
+
+/* ---------- chrome: nav, SOS, day/night ---------- */
+function setupChrome() {
+  $('nav').hidden = false; $('mode').hidden = false;
+  $('navHome').onclick = home;
+  $('navTrack').onclick = () => { if (view.name !== 'track') go({ name: 'track' }); };
+  const sos = C.sos || { label: 'לחצן מצוקה', num: '02-6551500', tel: '+97226551500' };
+  $('sosLbl').textContent = sos.label || 'לחצן מצוקה';
+  $('sosNum').textContent = sos.num; $('sosCall').href = 'tel:' + sos.tel;
+  const sheet = $('sheet');
+  // A direct dial on phones; the sheet with the number and copy option everywhere else.
+  $('navSos').onclick = () => { sheet.hidden = false; if (matchMedia('(pointer:coarse)').matches) location.href = 'tel:' + sos.tel; };
+  $('sosClose').onclick = () => sheet.hidden = true;
+  $('sosDoc').hidden = !(mode === 'member' && C.emerg);
+  $('sosDoc').onclick = () => { sheet.hidden = true; go({ name: 'doc', id: 'emerg' }); };
+  sheet.onclick = e => { if (e.target === sheet) sheet.hidden = true; };
+  $('sosCopy').onclick = function () {
+    const done = () => { this.textContent = 'המספר הועתק'; };
+    const sel = () => { const r = document.createRange(); r.selectNodeContents($('sosNum')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); };
+    try { navigator.clipboard.writeText(sos.num.replace(/\D/g, '')).then(done).catch(sel); } catch (e) { sel(); }
+  };
+  let night = store.get('night', false);
+  const modeBtn = $('mode');
+  const MOON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/></svg>', SUNI = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></svg>';
+  const apply = () => { document.documentElement.dataset.mode = night ? 'night' : 'day'; modeBtn.innerHTML = night ? SUNI : MOON; modeBtn.setAttribute('aria-label', night ? 'מעבר למצב יום' : 'מעבר למצב לילה'); };
+  modeBtn.onclick = () => { night = !night; store.set('night', night); apply(); };
+  apply();
+}
+
+/* ---------- entry: gate, guest, member ---------- */
+const GSVG = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
+
+function gateShell(inner) {
+  $('nav').hidden = true; $('mode').hidden = true;
+  app.innerHTML = `${bannerHtml(true)}<section class="panel gate">${inner}</section>`;
+}
+function showGate(msg) {
+  gateShell(`<h2>ברוכים הבאים</h2>
+    <p class="muted">האתר מיועד למתמחים בפסיכיאטריה במרכז הירושלמי לבריאות הנפש, קמפוס כפר שאול. הכניסה עם חשבון Google, לאחר אישור.</p>
+    ${msg ? `<p class="err">${esc(msg)}</p>` : ''}
+    <button class="gbtn" id="gIn" type="button">${GSVG}כניסה עם Google</button>
+    <button class="ghost" id="gGuest" type="button">צפייה כאורח</button>
+    <p class="muted">במצב אורח רואים את מבנה האתר, בלי המסמכים הפנימיים.</p>`);
+  $('gIn').onclick = async () => {
+    try { await FB.signIn(); } catch (e) {
+      if (e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') showGate('הכניסה לא הצליחה. נסו שוב. (' + (e.code || e.message) + ')');
+    }
+  };
+  $('gGuest').onclick = () => { store.set('guest', true); startGuest(); };
+}
+function showPending() {
+  gateShell(`<h2>הבקשה נשלחה</h2>
+    <p>נכנסת בתור <b dir="ltr">${esc(user.email)}</b>.</p>
+    <p class="muted">החשבון ממתין לאישור של מנהלת האתר. אחרי האישור, רעננו את הדף והמסמכים ייפתחו.</p>
+    <button class="btn" id="pRe" type="button">בדיקה חוזרת</button>
+    <button class="ghost" id="pGuest" type="button">בינתיים, צפייה כאורח</button>
+    <button class="ghost" id="pOut" type="button">כניסה עם חשבון אחר</button>`);
+  $('pRe').onclick = () => location.reload();
+  $('pGuest').onclick = () => startGuest();
+  $('pOut').onclick = async () => { await FB.signOutUser(); showGate(); };
+}
+
+async function loadPublic() {
+  if (FB.enabled) { try { const c = await FB.loadPublicFromDb(); if (c) return c; } catch (e) {} }
+  const r = await fetch('content/public.json', { cache: 'no-cache' });
+  return r.json();
+}
+async function startGuest() {
+  mode = 'guest'; role = '';
+  app.innerHTML = '<div class="spin" aria-label="טוען"></div>';
+  try { C = await loadPublic(); } catch (e) { app.innerHTML = '<p class="err">לא הצלחתי לטעון את התוכן. בדקו את החיבור לאינטרנט ונסו שוב.</p>'; return; }
+  TXT = {};
+  setupChrome(); view = { name: 'home' }; stack = []; render();
+}
+async function startMember() {
+  mode = 'member';
+  const cached = store.get('content', null);
+  if (cached) { C = cached; setupChrome(); render(); }
+  else app.innerHTML = '<div class="spin" aria-label="טוען"></div>';
+  try {
+    const full = await FB.loadFull();
+    if (full) { C = full; store.set('content', full); }
+    else if (!C) C = await loadPublic();
+  } catch (e) {
+    if (!C) { app.innerHTML = '<p class="err">לא הצלחתי לטעון את התוכן. בדקו את החיבור לאינטרנט ונסו שוב.</p>'; return; }
+  }
+  setupChrome(); render();
+  FB.loadText().then(t => { TXT = t || {}; });
+}
+
+async function boot() {
+  const params = new URLSearchParams(location.search);
+  if (!FB.enabled || params.has('guest')) return startGuest();
+  let first = true;
+  FB.onUser(async u => {
+    const was = first; first = false;
+    user = u;
+    if (!u) {
+      store.del('content');
+      if (store.get('guest', false)) return startGuest();
+      return showGate();
+    }
+    if (was) app.innerHTML = '<div class="spin" aria-label="טוען"></div>';
+    try {
+      role = await FB.accessOf(u);
+      if (role === 'pending') { await FB.requestAccess(u).catch(() => {}); store.del('content'); return showPending(); }
+      store.del('guest');
+      startMember();
+    } catch (e) { showGate('לא הצלחתי לבדוק הרשאה. נסו שוב.'); }
+  });
+}
+boot();
