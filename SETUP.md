@@ -21,6 +21,14 @@
 
 ---
 
+## שלב 0: הפעלת האתר ב-GitHub Pages
+
+1. במאגר ב-GitHub לוחצים **Settings** (בשורה העליונה).
+2. בתפריט הצד: **Pages**.
+3. תחת **Build and deployment → Source** בוחרים **Deploy from a branch**.
+4. תחת **Branch** בוחרים `main` ואת התיקייה `/ (root)`, ולוחצים **Save**.
+5. אחרי דקה או שתיים האתר יעלה בכתובת שלמעלה (במצב הדגמה).
+
 ## שלב 1: פתיחת פרויקט ב-Firebase
 
 1. נכנסים ל-https://console.firebase.google.com עם חשבון ה-Google שלך.
