@@ -8,7 +8,10 @@ let M = null;           // firebase modules
 let W = null;           // working copy of the full content
 let TX = {};            // document text for search
 let dirty = false, txDirty = false;
-let tab = 'users';
+const TAB_KEYS = ['users', 'content', 'questions', 'import', 'advanced'];
+const hashTab = () => { const h = decodeURIComponent(location.hash.slice(1)); return TAB_KEYS.includes(h) ? h : null; };
+let tab = hashTab() || 'users';   // the open tab is kept in the address (#users etc.) so a refresh stays put
+let firstRun = false;
 
 const TINT_NAMES = { sun: 'צהוב', sky: 'תכלת', green: 'ירוק', peach: 'אפרסק', mint: 'מנטה', indigo: 'סגלגל' };
 
@@ -44,7 +47,8 @@ async function boot() {
       // first run: start from the public demo content so the structure is there
       W = await (await fetch('content/public.json', { cache: 'no-cache' })).json();
       delete W.isPublic;
-      tab = 'import';
+      firstRun = true;
+      if (!hashTab()) tab = 'import';   // only on a fresh visit; a refresh keeps the tab you were on
     }
     render();
   });
@@ -54,8 +58,9 @@ function render() {
   const T = { users: 'מתמחים', content: 'תוכן', questions: 'שאלות יומיות', import: 'ייבוא וגיבוי', advanced: 'עריכה מתקדמת' };
   app.innerHTML = `<div class="top"><a class="back" href="./">לאתר</a><h1 class="small">ניהול מרכז הידע</h1></div>
    <nav class="tabs">${Object.entries(T).map(([k, v]) => `<button class="tab ${tab === k ? 'on' : ''}" data-t="${k}" type="button">${v}</button>`).join('')}</nav>
+   ${firstRun && tab !== 'import' ? '<p class="muted">התוכן המלא עוד לא נשמר במסד הנתונים. אפשר לייבא אותו בלשונית "ייבוא וגיבוי".</p>' : ''}
    <div id="pane" class="sec"></div>`;
-  app.querySelectorAll('.tab').forEach(b => b.onclick = () => { tab = b.dataset.t; render(); });
+  app.querySelectorAll('.tab').forEach(b => b.onclick = () => { tab = b.dataset.t; history.replaceState(null, '', '#' + tab); render(); });
   ({ users: paneUsers, content: paneContent, questions: paneQuestions, import: paneImport, advanced: paneAdvanced }[tab])();
   setDirty(dirty);
 }
@@ -362,7 +367,7 @@ async function save() {
   b.set(doc(M.db, 'content', 'public'), { json: JSON.stringify(stripPublic(W)) });
   if (txDirty) b.set(doc(M.db, 'content', 'text'), { json: JSON.stringify(TX) });
   await b.commit();
-  txDirty = false; setDirty(false);
+  txDirty = false; firstRun = false; setDirty(false);
 }
 $('saveBtn').onclick = async () => {
   const btn = $('saveBtn'); btn.disabled = true; $('dirty').textContent = 'שומר…';
