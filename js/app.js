@@ -64,6 +64,9 @@ function renderHome() {
    <section class="road" aria-label="מסלול ההתמחות"><div class="stops">${C.stages.map((n, i) => `<button class="stop ${stages[i] ? 'done' : ''}" type="button" data-st="${i}" aria-pressed="${!!stages[i]}"><i class="dot"></i>${esc(n)}</button>`).join('')}</div></section>
   </div>
   ${mode === 'guest' ? `<div class="guestbar"><span>מצב הדגמה: המסמכים פתוחים למתמחים מחוברים</span>${FB.enabled ? '<button type="button" id="toLogin">כניסה</button>' : ''}</div>` : ''}
+  ${mode === 'member' && C.isPublic ? (role === 'admin'
+    ? `<div class="guestbar"><span>התוכן המלא עוד לא יובא למסד הנתונים, ולכן המסמכים מוצגים כנעולים. מייבאים אותו בדף הניהול, בלשונית "ייבוא וגיבוי".</span><a class="gb" href="admin.html#import">לייבוא</a></div>`
+    : `<div class="guestbar"><span>נכנסת בהצלחה. התוכן המלא עוד לא הועלה על ידי מנהלת האתר, ולכן המסמכים עדיין נעולים.</span></div>`) : ''}
   <input class="search" id="q" type="search" placeholder="חיפוש נוהל, פורמט או מסמך" aria-label="חיפוש">
   <div id="results" class="sec" hidden></div>
   <div id="main" style="display:flex;flex-direction:column;gap:20px">
@@ -123,7 +126,7 @@ function renderDQ() {
 /* ---------- areas ---------- */
 const BOOKSVG = '<svg class="bk" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2z"/><path d="M12 6v14"/></svg>';
 const openSecs = {};
-const lockedHtml = it => `<div class="item file locked" id="${esc(it.id)}"><span>${esc(it.t)}</span><span class="lock">למתמחים בלבד</span></div>`;
+const lockedHtml = it => `<div class="item file locked" id="${esc(it.id)}"><span>${esc(it.t)}</span><span class="lock">${mode === 'member' ? 'עוד לא הועלה' : 'למתמחים בלבד'}</span></div>`;
 function rowHtml(it) {
   if (it.locked) return lockedHtml(it);
   const id = esc(it.id);
@@ -156,7 +159,7 @@ function renderArea() {
   const a = C.areas.find(x => x.id === view.id);
   if (!a) return renderHome();
   app.dataset.tint = a.tint;
-  app.innerHTML = `<div class="top"><button class="back" id="bk">חזרה</button><h1>${esc(a.t)}</h1></div>${mode === 'guest' ? '<p class="note">במצב הדגמה המסמכים נעולים. כניסה עם חשבון מאושר פותחת אותם.</p>' : ''}${a.secs.map((s, si) => secHtml(s, a.id + si)).join('')}`;
+  app.innerHTML = `<div class="top"><button class="back" id="bk">חזרה</button><h1>${esc(a.t)}</h1></div>${mode === 'guest' ? '<p class="note">במצב הדגמה המסמכים נעולים. כניסה עם חשבון מאושר פותחת אותם.</p>' : C.isPublic ? '<p class="note">התוכן המלא עוד לא הועלה למסד הנתונים, ולכן המסמכים עדיין נעולים.</p>' : ''}${a.secs.map((s, si) => secHtml(s, a.id + si)).join('')}`;
   $('bk').onclick = back;
   app.querySelectorAll('[data-doc]').forEach(b => b.onclick = e => { e.preventDefault(); go({ name: 'doc', id: b.dataset.doc }); });
   app.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => go({ name: b.dataset.pg }));
@@ -371,7 +374,7 @@ async function startMember() {
   try {
     const full = await FB.loadFull();
     if (full) { C = full; store.set('content', full); }
-    else if (!C) C = await loadPublic();
+    else { store.del('content'); C = await loadPublic(); }
   } catch (e) {
     if (!C) { app.innerHTML = '<p class="err">לא הצלחתי לטעון את התוכן. בדקו את החיבור לאינטרנט ונסו שוב.</p>'; return; }
   }
