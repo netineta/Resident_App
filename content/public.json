@@ -553,6 +553,12 @@
        "k": "l",
        "t": "מערכת להשוואת טיפול בתרופות פסיכיאטריות",
        "u": "https://medcat.duckdns.org/"
+      },
+      {
+       "id": "i-zone",
+       "k": "l",
+       "t": "מערכת לאיתור אזורי אשפוז פסיכיאטרי",
+       "u": "https://psychiatryzone.netlify.app/"
       }
      ]
     },
