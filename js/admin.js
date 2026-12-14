@@ -270,12 +270,36 @@ function paneQuestions() {
      ${[0, 1, 2, 3].map(o => `<div class="bar2"><input type="radio" name="a${i}" data-a="${i}" value="${o}" ${q.a === o ? 'checked' : ''} aria-label="תשובה נכונה"><input class="field" style="flex:1" data-p="questions.${i}.o.${o}" value="${esc(q.o[o] || '')}" placeholder="תשובה ${o + 1}"></div>`).join('')}
      <label class="fl">הסבר שמוצג אחרי המענה<textarea data-p="questions.${i}.e" rows="3">${esc(q.e)}</textarea></label>
      <div class="bar2"><button class="sm" type="button" data-mv="questions.${i}" data-d="-1">למעלה</button><button class="sm" type="button" data-mv="questions.${i}" data-d="1">למטה</button><button class="sm dan" type="button" data-del="questions.${i}">מחיקה</button></div>`)).join('')}
-   <button class="sm" type="button" id="addQ">+ הוספת שאלה</button>`;
+   <button class="sm" type="button" id="addQ">+ הוספת שאלה</button>
+   <section class="card2"><h2>הוספת שאלות בבת אחת</h2>
+    <p class="muted">השאלות מתווספות לסוף הרשימה, ושאלות שכבר קיימות לא יוכפלו. אחר כך לוחצים על "שמירת התוכן".</p>
+    <div class="bar2"><button class="sm" type="button" id="addPack">הוספת 50 שאלות הסינופסיס</button></div>
+    <label class="fl">או מקובץ שאלות (JSON)<input type="file" id="qFile" accept=".json,application/json"></label>
+    <span class="prog" id="qProg"></span>
+   </section>`;
   p.querySelectorAll('details.ed').forEach(d => d.ontoggle = () => { d.open ? openEd.add(d.dataset.ed) : openEd.delete(d.dataset.ed); });
   p.querySelectorAll('[data-p]').forEach(el => el.oninput = () => { setAt(el.dataset.p, el.value); setDirty(); });
   p.querySelectorAll('[data-a]').forEach(el => el.onchange = () => { QS[+el.dataset.a].a = +el.value; setDirty(); });
   p.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => { const i = +b.dataset.mv.split('.')[1], j = i + +b.dataset.d; if (j < 0 || j >= QS.length) return; [QS[i], QS[j]] = [QS[j], QS[i]]; setDirty(); paneQuestions(); });
   p.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { if (!confirm('למחוק את השאלה?')) return; QS.splice(+b.dataset.del.split('.')[1], 1); setDirty(); paneQuestions(); });
+  const addMany = list => {
+    if (!Array.isArray(list)) list = list && list.questions;
+    if (!Array.isArray(list)) throw new Error('הקובץ אינו רשימת שאלות');
+    const have = new Set(QS.map(q => q.q.trim()));
+    const ok = list.filter(q => q && q.q && Array.isArray(q.o) && q.o.length >= 2 && Number.isInteger(q.a) && !have.has(q.q.trim()));
+    if (!ok.length) return $('qProg').textContent = 'אין שאלות חדשות להוספה (כולן כבר קיימות).';
+    QS.push(...ok.map(q => ({ q: q.q, o: q.o, a: q.a, e: q.e || '' })));
+    setDirty(); paneQuestions();
+    $('qProg').textContent = `נוספו ${ok.length} שאלות. לחצי על "שמירת התוכן" כדי לפרסם.`;
+  };
+  $('addPack').onclick = async () => {
+    try { addMany(await (await fetch('content/questions-synopsis.json', { cache: 'no-cache' })).json()); }
+    catch (e) { $('qProg').textContent = 'ההוספה נכשלה: ' + e.message; }
+  };
+  $('qFile').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try { addMany(JSON.parse(await f.text())); } catch (er) { $('qProg').textContent = 'ההוספה נכשלה: ' + er.message; }
+  };
   $('addQ').onclick = () => { QS.push({ q: 'שאלה חדשה', o: ['', '', '', ''], a: 0, e: '' }); openEd.add('q.' + (QS.length - 1)); setDirty(); paneQuestions(); };
 }
 
