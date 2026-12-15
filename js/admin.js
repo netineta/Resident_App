@@ -263,7 +263,7 @@ async function uploadDoc(path, files, prog) {
     setDirty(); say(`הועלו ${names.length} עמודים. לחצי על "שמירת התוכן" כדי לפרסם.`);
     setTimeout(paneContent, 1200);
   } catch (e) {
-    say('ההעלאה נכשלה: ' + (e.code || e.message));
+    say('ההעלאה נכשלה: ' + storeErr(e));
   }
 }
 
@@ -370,6 +370,14 @@ function applyUpdate(u) {
     if (x.text) { TX[x.key] = x.text; txDirty = true; }
   }
 }
+// Explains storage errors. The server's status tells apart causes that share the code storage/unknown.
+function storeErr(e) {
+  const st = e.status || 0, raw = `${e.code || e.message}${st ? ' ' + st : ''}`;
+  if (st === 404) return `אחסון המסמכים (Storage) עוד לא הופעל ב-Firebase. ראי שלב 7 במדריך SETUP. (${raw})`;
+  if (st === 412) return `ל-Storage חסרה הרשאה בפרויקט Firebase. (${raw})`;
+  if (e.code === 'storage/unauthorized') return `כללי האבטחה של Storage חוסמים את ההעלאה. ראי שלב 7 במדריך SETUP. (${raw})`;
+  return raw;
+}
 async function importPack(files) {
   const say = t => { $('zipProg').textContent = t; };
   try {
@@ -408,7 +416,7 @@ async function importPack(files) {
     if (upd) applyUpdate(upd);
     if (content || text || upd) { say('שומר את התוכן…'); await save(); }
     say(`הייבוא הסתיים: ${imgs.length} עמודים הועלו${content ? ' והתוכן נשמר' : ''}.`);
-  } catch (er) { say('הייבוא נכשל: ' + (er.code || er.message)); }
+  } catch (er) { say('הייבוא נכשל: ' + storeErr(er)); }
 }
 
 /* ---------- advanced ---------- */
