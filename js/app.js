@@ -61,7 +61,6 @@ function renderHome() {
   app.innerHTML = `
   <div>
    ${bannerHtml()}
-   <section class="road" aria-label="מסלול ההתמחות"><div class="stops">${C.stages.map((n, i) => `<button class="stop ${stages[i] ? 'done' : ''}" type="button" data-st="${i}" aria-pressed="${!!stages[i]}"><i class="dot"></i>${esc(n)}</button>`).join('')}</div></section>
   </div>
   ${mode === 'guest' ? `<div class="guestbar"><span>מצב הדגמה: המסמכים פתוחים למתמחים מחוברים</span>${FB.enabled ? '<button type="button" id="toLogin">כניסה</button>' : ''}</div>` : ''}
   ${mode === 'member' && C.isPublic ? (role === 'admin'
@@ -72,6 +71,7 @@ function renderHome() {
   <div id="main" style="display:flex;flex-direction:column;gap:20px">
    <div class="grid">${C.areas.map(a => `<button class="card t-${esc(a.tint)}" data-go="${esc(a.id)}"><b>${esc(a.t)}</b></button>`).join('')}</div>
    <section class="panel" id="dq"></section>
+   <section class="road" aria-label="מסלול ההתמחות"><div class="stops">${C.stages.map((n, i) => `<button class="stop ${stages[i] ? 'done' : ''}" type="button" data-st="${i}" aria-pressed="${!!stages[i]}"><i class="dot"></i>${esc(n)}</button>`).join('')}</div></section>
    <div class="acct" id="acct"></div>
   </div>`;
   app.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go({ name: 'area', id: b.dataset.go }));

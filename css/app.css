@@ -275,3 +275,19 @@ a.item{text-decoration:none;color:inherit}
 .spin{width:34px;height:34px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--blue);animation:sp 1s linear infinite;margin:40px auto}
 @keyframes sp{to{transform:rotate(360deg)}}
 .err{background:var(--danger-soft);border-radius:14px;padding:10px 14px;font-size:.92rem}
+
+/* ---- station cards: white, with a short colour line (Dec 2026) ---- */
+.t-sun,#app[data-tint=sun]{--mark:#D9962B} .t-sky,#app[data-tint=sky]{--mark:#2F7FC1} .t-green,#app[data-tint=green]{--mark:#6F9A4A}
+.t-peach,#app[data-tint=peach]{--mark:#C9714F} .t-mint,#app[data-tint=mint]{--mark:#3E918C} .t-indigo,#app[data-tint=indigo]{--mark:#6B7FB8}
+.grid .card{background:var(--surface);border-radius:18px;min-height:104px;padding:12px 12px 18px;gap:0;box-shadow:0 4px 14px rgba(31,51,80,.08)}
+.grid .card b{flex:1;display:flex;align-items:center;font-family:"Heebo","Assistant",Arial,sans-serif;font-weight:600;font-size:1rem;line-height:1.25}
+.grid .card::after{content:"";width:28px;height:3px;border-radius:2px;background:var(--mark,var(--blue));flex:none}
+/* inner pages follow the same language */
+#app[data-tint] .top{background:var(--surface);border-radius:18px;box-shadow:0 4px 14px rgba(31,51,80,.08)}
+#app[data-tint] .top h1{font-family:"Heebo","Assistant",Arial,sans-serif;font-weight:600;font-size:1.4rem;display:flex;flex-direction:column;gap:8px}
+#app[data-tint] .top h1::after{content:"";width:28px;height:3px;border-radius:2px;background:var(--mark,var(--blue))}
+#app[data-tint] h2{font-family:"Heebo","Assistant",Arial,sans-serif;font-weight:600;font-size:1.1rem}
+#app[data-tint] .file small{background:none;color:var(--blue);padding:0}
+#app[data-tint] .fold.cl{background:var(--surface);border-color:var(--line)}
+body:has(#app[data-tint]) #mode{top:calc(env(safe-area-inset-top,0px) + 30px);left:28px}
+#main .road{margin-top:0}
