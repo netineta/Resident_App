@@ -135,7 +135,8 @@ function itemEd(it, path, arr) {
     const n = (it.pages || []).length;
     fields = `<p class="muted">מזהה המסמך: <span dir="ltr">${esc(it.key || '')}</span> · ${n ? n + ' עמודים' : 'עדיין לא הועלה'}</p>
      ${n ? `<div class="pgs">${it.pages.slice(0, 6).map(x => `<span>${esc(x)}</span>`).join('')}${n > 6 ? '<span>…</span>' : ''}</div>` : ''}
-     <label class="fl">${n ? 'החלפת המסמך' : 'העלאת המסמך'} (PDF או תמונות, לפי סדר העמודים)<input type="file" data-up="${path}" accept="application/pdf,image/*" multiple></label>
+     <label class="fl">${n ? 'החלפת המסמך' : 'העלאת המסמך'} (PDF או תמונות, לפי סדר העמודים)<input type="file" data-up="${path}" multiple></label>
+     <p class="muted">אפשר גם לגרור את הקובץ לכאן. קובץ Word: שומרים קודם כ-PDF, או שולחים ל-Claude.</p>
      <span class="prog" data-prog="${path}"></span>`;
   }
   const i = +path.split('.').pop();
@@ -234,13 +235,18 @@ async function pdfToJpegs(file, onPage) {
 }
 async function uploadDoc(path, files, prog) {
   if (!files.length) return;
-  const it = getAt(path); it.key = it.key || it.id;
   const say = t => { if (prog) prog.textContent = t; };
+  const isPdf = f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name), isImg = f => /^image\/(jpeg|png|webp)$/.test(f.type) || /\.(jpe?g|png|webp)$/i.test(f.name);
+  const bad = files.filter(f => !isPdf(f) && !isImg(f));
+  if (bad.length) return say(/\.docx?$/i.test(bad[0].name)
+    ? `"${bad[0].name}" הוא קובץ Word. שמרי אותו כ-PDF ובחרי שוב, או שלחי אותו ל-Claude.`
+    : `"${bad[0].name}" אינו PDF או תמונה (JPG, PNG), ולכן לא הועלה.`);
+  const it = getAt(path); it.key = it.key || it.id;
   try {
     let blobs = [], text = '';
     files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
     for (const f of files) {
-      if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
+      if (isPdf(f)) {
         const r = await pdfToJpegs(f, (n, t) => say(`ממיר את ה-PDF לתמונות: עמוד ${n} מתוך ${t}`));
         blobs.push(...r.blobs); text += ' ' + r.text;
       } else blobs.push(f);
@@ -274,7 +280,7 @@ function paneQuestions() {
    <section class="card2"><h2>הוספת שאלות בבת אחת</h2>
     <p class="muted">השאלות מתווספות לסוף הרשימה, ושאלות שכבר קיימות לא יוכפלו. אחר כך לוחצים על "שמירת התוכן".</p>
     <div class="bar2"><button class="sm" type="button" id="addPack">הוספת 50 שאלות הסינופסיס</button></div>
-    <label class="fl">או מקובץ שאלות (JSON)<input type="file" id="qFile" accept=".json,application/json"></label>
+    <label class="fl">או מקובץ שאלות (JSON)<input type="file" id="qFile"></label>
     <span class="prog" id="qProg"></span>
    </section>`;
   p.querySelectorAll('details.ed').forEach(d => d.ontoggle = () => { d.open ? openEd.add(d.dataset.ed) : openEd.delete(d.dataset.ed); });
@@ -310,10 +316,11 @@ function download(name, text) {
 function paneImport() {
   const p = $('pane');
   p.innerHTML = `
-   <section class="card2"><h2>ייבוא ראשוני: חבילת התוכן והמסמכים</h2>
-    <p>כאן מעלים קובץ zip שקיבלת מ-Claude: חבילת תוכן, חבילת מסמכים, או שתיהן יחד.</p>
-    <p class="muted">חבילה שכוללת תוכן מחליפה את כל התוכן הקיים. חבילת מסמכים בלבד מוסיפה את המסמכים ולא נוגעת בתוכן. ההעלאה יכולה לקחת כמה דקות, אל תסגרי את הדף עד שמופיעה הודעת סיום.</p>
-    <input type="file" id="zipIn" accept=".zip,application/zip">
+   <section class="card2"><h2>ייבוא חבילה מ-Claude</h2>
+    <p>כאן מעלים קובץ zip שקיבלת מ-Claude: חבילת תוכן, חבילת מסמכים או חבילת עדכון.</p>
+    <p class="muted">חבילה שכוללת תוכן מחליפה את כל התוכן הקיים. חבילת עדכון מוסיפה מסמכים למקום שלהם ולא נוגעת בשאר. ההעלאה יכולה לקחת כמה דקות, אל תסגרי את הדף עד שמופיעה הודעת סיום.</p>
+    <label class="fl">בחירת קובץ zip (או גרירה לכאן)<input type="file" id="zipIn"></label>
+    <label class="fl">אם המחשב פתח את ה-zip לתיקייה: בחירת התיקייה<input type="file" id="dirIn" webkitdirectory multiple></label>
     <span class="prog" id="zipProg"></span>
    </section>
    <section class="card2"><h2>גיבוי</h2>
@@ -322,7 +329,7 @@ function paneImport() {
    </section>
    <section class="card2"><h2>טעינת קובץ תוכן</h2>
     <p class="muted">טעינת קובץ תוכן (content.json) שקיבלת מ-Claude או מגיבוי. הקובץ מחליף את כל התוכן, והמסמכים שכבר הועלו נשארים.</p>
-    <input type="file" id="jsonIn" accept=".json,application/json"><span class="prog" id="jsonProg"></span>
+    <input type="file" id="jsonIn"><span class="prog" id="jsonProg"></span>
    </section>`;
   $('exp').onclick = () => download('content.json', JSON.stringify(W, null, 1));
   $('expT').onclick = () => download('text.json', JSON.stringify(TX, null, 1));
@@ -335,22 +342,55 @@ function paneImport() {
       W = c; delete W.isPublic; await save(); $('jsonProg').textContent = 'התוכן נטען ונשמר.';
     } catch (er) { $('jsonProg').textContent = 'הטעינה נכשלה: ' + er.message; }
   };
-  $('zipIn').onchange = e => importZip(e.target.files[0]);
+  $('zipIn').onchange = async e => { const f = e.target.files[0]; if (f) await importPack([f]); e.target.value = ''; };
+  $('dirIn').onchange = async e => { const fs = [...e.target.files]; if (fs.length) await importPack(fs); e.target.value = ''; };
 }
-async function importZip(file) {
-  if (!file) return;
+// Dragging files onto a picker works like choosing them.
+for (const ev of ['dragover', 'drop']) document.addEventListener(ev, e => {
+  if (!e.dataTransfer || ![...e.dataTransfer.types].includes('Files')) return;
+  e.preventDefault();                       // never let the browser leave the page to open the file
+  if (ev !== 'drop' || !e.dataTransfer.files.length) return;
+  const box = e.target.closest && e.target.closest('.it,.card2'), inp = box && box.querySelector('input[type=file]:not([webkitdirectory])');
+  if (inp) { inp.files = e.dataTransfer.files; inp.dispatchEvent(new Event('change')); }
+});
+const findSec = (a, names) => names.reduce((s, n) => s && (s.secs || s.sub || []).find(x => (x.t || '').trim() === n.trim()), a);
+// update.json: { items: [{ id?, area, sec: [titles], t, key, pages, text }] }. Replaces an item by id, or adds it to its section.
+function applyUpdate(u) {
+  for (const x of u.items) {
+    let it = null;
+    const walk = s => { (s.items || []).forEach(i => { if (x.id && i.id === x.id) it = i; }); (s.sub || []).forEach(walk); };
+    W.areas.forEach(a => a.secs.forEach(walk));
+    if (!it) {
+      const a = W.areas.find(v => v.id === x.area); if (!a) throw new Error('התחום של "' + x.t + '" לא נמצא');
+      let s = findSec(a, x.sec || []);
+      if (!s || s === a) { s = { id: newId('s'), t: (x.sec || []).at(-1) || '', items: [] }; a.secs.push(s); }
+      it = { id: x.id || newId('i') }; (s.items = s.items || []).push(it);
+    }
+    Object.assign(it, { k: 'f', t: x.t, key: x.key, pages: x.pages }); delete it.locked;
+    if (x.text) { TX[x.key] = x.text; txDirty = true; }
+  }
+}
+async function importPack(files) {
   const say = t => { $('zipProg').textContent = t; };
   try {
     say('פותח את הקובץ…');
-    if (!window.JSZip) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');
-    const zip = await window.JSZip.loadAsync(file);
-    const find = n => Object.values(zip.files).find(f => !f.dir && f.name.split('/').pop() === n);
+    let list;
+    if (files.length === 1 && !files[0].webkitRelativePath) {
+      if (!/\.zip$/i.test(files[0].name)) throw new Error(`"${files[0].name}" אינו קובץ zip. מסמך בודד (PDF) מעלים בלשונית "תוכן", ליד השם שלו`);
+      if (!window.JSZip) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');
+      list = Object.values((await window.JSZip.loadAsync(files[0])).files).filter(f => !f.dir);
+    } else list = files.map(f => ({ name: f.webkitRelativePath || f.name, async: t => t === 'string' ? f.text() : f }));
+    list = list.filter(f => !/(^|\/)(__MACOSX\/|\._)/.test(f.name));   // Mac leftovers
+    const find = n => list.find(f => f.name.split('/').pop() === n);
     const cf = find('content.json');
     const content = cf ? JSON.parse(await cf.async('string')) : null;
     const tf = find('text.json'); const text = tf ? JSON.parse(await tf.async('string')) : null;
-    const imgs = Object.values(zip.files).filter(f => !f.dir && /(^|\/)docs\/[^/]+\.(jpe?g|png)$/i.test(f.name));
+    const uf = content ? null : find('update.json'), upd = uf ? JSON.parse(await uf.async('string')) : null;
+    if (upd && firstRun) throw new Error('קודם מייבאים את "חבילת תוכן מלאה", ורק אחריה חבילות עדכון');
+    if (dirty && (content || upd)) throw new Error('יש שינויים שלא נשמרו. שמרי אותם קודם בלשונית "תוכן"');
+    const imgs = list.filter(f => /(^|\/)docs\/[^/]+\.(jpe?g|png)$/i.test(f.name));
     if (!content && !imgs.length) throw new Error('לא נמצאו בקובץ תוכן או מסמכים');
-    const ask = content ? `בחבילה ${imgs.length} עמודי מסמכים ותוכן מלא. להעלות ולהחליף את כל התוכן?` : `בחבילה ${imgs.length} עמודי מסמכים (בלי שינוי בתוכן). להעלות?`;
+    const ask = upd ? `עדכון של ${upd.items.length} מסמכים: ${upd.items.map(x => x.t).join(', ')}. להעלות?` : content ? `בחבילה ${imgs.length} עמודי מסמכים ותוכן מלא. להעלות ולהחליף את כל התוכן?` : `בחבילה ${imgs.length} עמודי מסמכים (בלי שינוי בתוכן). להעלות?`;
     if (!confirm(ask)) return say('בוטל.');
     let n = 0;
     const queue = [...imgs];
@@ -365,7 +405,8 @@ async function importZip(file) {
     await Promise.all([worker(), worker(), worker(), worker()]);
     if (content) { W = content; delete W.isPublic; }
     if (text) { TX = { ...TX, ...text }; txDirty = true; }
-    if (content || text) { say('שומר את התוכן…'); await save(); }
+    if (upd) applyUpdate(upd);
+    if (content || text || upd) { say('שומר את התוכן…'); await save(); }
     say(`הייבוא הסתיים: ${imgs.length} עמודים הועלו${content ? ' והתוכן נשמר' : ''}.`);
   } catch (er) { say('הייבוא נכשל: ' + (er.code || er.message)); }
 }
