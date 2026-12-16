@@ -328,3 +328,11 @@ body:has(#app[data-tint]) #mode{top:calc(env(safe-area-inset-top,0px) + 30px);le
 .trow dt{color:var(--muted);font-size:.92rem;line-height:1.35} .trow .first dt{color:var(--ink);font-weight:600}
 .trow dd{margin:0;line-height:1.4}
 .orig{align-self:center;padding:10px 20px;background:var(--surface);min-height:44px}
+
+/* a checklist line whose text opens a page */
+.cklink{display:flex;align-items:stretch}
+.cklink input{width:22px;height:22px;accent-color:var(--green);flex:none;align-self:center;margin:0 19px 0 3px}
+.cklink button{flex:1;min-width:0;border:0;background:none;text-align:start;padding:14px 12px 14px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.cklink button span{color:var(--blue);text-decoration:underline;text-underline-offset:3px}
+.cklink button small{color:var(--blue);font-weight:600;flex:none}
+.cklink:has(input:checked) button span{color:var(--muted);text-decoration:line-through}

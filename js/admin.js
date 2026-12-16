@@ -1,6 +1,6 @@
 // דף הניהול: אישור מתמחים, עריכת תוכן, העלאת מסמכים, ייבוא וגיבוי.
 import * as FB from './fb.js';
-import { stripPublic, esc, newId, TINTS, KINDS } from './shared.js';
+import { stripPublic, esc, newId, TINTS, KINDS, pendingUpdates, applyContentUpdate } from './shared.js';
 import { mdHtml, parseMdFile } from './md.js';
 
 const app = document.getElementById('app');
@@ -13,6 +13,7 @@ const TAB_KEYS = ['users', 'content', 'questions', 'import', 'advanced'];
 const hashTab = () => { const h = decodeURIComponent(location.hash.slice(1)); return TAB_KEYS.includes(h) ? h : null; };
 let tab = hashTab() || 'users';   // the open tab is kept in the address (#users etc.) so a refresh stays put
 let firstRun = false;
+let UPD = [];           // content updates that ship with the site
 
 const TINT_NAMES = { sun: 'צהוב', sky: 'תכלת', green: 'ירוק', peach: 'אפרסק', mint: 'מנטה', indigo: 'סגלגל' };
 
@@ -44,6 +45,7 @@ async function boot() {
       W = await FB.loadFull();
       TX = (await FB.loadText()) || {};
     } catch (e) { W = null; }
+    try { UPD = await (await fetch('content/updates/updates.json', { cache: 'no-cache' })).json(); } catch (e) { UPD = []; }
     if (!W) {
       // first run: start from the public demo content so the structure is there
       W = await (await fetch('content/public.json', { cache: 'no-cache' })).json();
@@ -60,10 +62,31 @@ function render() {
   app.innerHTML = `<div class="top"><a class="back" href="./">לאתר</a><h1 class="small">ניהול מרכז הידע</h1></div>
    <nav class="tabs">${Object.entries(T).map(([k, v]) => `<button class="tab ${tab === k ? 'on' : ''}" data-t="${k}" type="button">${v}</button>`).join('')}</nav>
    ${firstRun && tab !== 'import' ? '<p class="muted">התוכן המלא עוד לא נשמר במסד הנתונים. אפשר לייבא אותו בלשונית "ייבוא וגיבוי".</p>' : ''}
+   <div id="updBox"></div>
    <div id="pane" class="sec"></div>`;
   app.querySelectorAll('.tab').forEach(b => b.onclick = () => { tab = b.dataset.t; history.replaceState(null, '', '#' + tab); render(); });
   ({ users: paneUsers, content: paneContent, questions: paneQuestions, import: paneImport, advanced: paneAdvanced }[tab])();
   setDirty(dirty);
+  renderUpdates();
+}
+
+/* ---------- content updates that ship with the site: one tap adds them to the saved content ---------- */
+function renderUpdates(done) {
+  const box = $('updBox'), list = firstRun ? [] : pendingUpdates(W, UPD);
+  if (done) { box.innerHTML = `<p class="note">${esc(done)}</p>`; return; }
+  if (!list.length) { box.innerHTML = ''; return; }
+  box.innerHTML = `<section class="card2"><h2>עדכון תוכן מוכן</h2>${list.map(u => `<p>${esc(u.t)}</p>`).join('')}
+    <p class="muted">העדכון מוסיף רק את הפריטים האלה, ושאר התוכן לא משתנה.</p>
+    <button class="btn" id="updGo" type="button">הוספה לאתר</button><span class="prog" id="updProg"></span></section>`;
+  $('updGo').onclick = async () => {
+    const b = $('updGo'), prev = W;
+    if (dirty) { $('updProg').textContent = 'יש שינויים שלא נשמרו. שמרי אותם קודם.'; return; }
+    b.disabled = true; $('updProg').textContent = 'שומר…';
+    try {
+      const next = JSON.parse(JSON.stringify(W)); list.forEach(u => applyContentUpdate(next, u));
+      W = next; await save(); render(); renderUpdates('העדכון נוסף לאתר.');
+    } catch (e) { W = prev; b.disabled = false; $('updProg').textContent = 'העדכון לא נוסף: ' + (e.code || e.message); }
+  };
 }
 
 /* ---------- users ---------- */
@@ -130,14 +153,17 @@ function itemEd(it, path, arr) {
   if (it.k === 'n') fields = inp(path + '.num', 'מספר', it.num, 'dir="ltr"') + `<label class="fl">שורות הסבר (שורה לכל פרט)<textarea data-lines="${path}" rows="2">${esc((it.lines || []).join('\n'))}</textarea></label>`;
   if (it.k === 'c') fields = `<div class="grid2">${inp(path + '.tel', 'טלפון לחיוג (לא חובה)', it.tel, 'dir="ltr"')}${inp(path + '.telTxt', 'הטלפון כפי שיוצג', it.telTxt, 'dir="ltr"')}</div>
      <label class="chk"><input type="checkbox" data-b="${path}.privTel" ${it.privTel ? 'checked' : ''}>להסתיר את הטלפון במצב הדגמה</label>
-     ${inp(path + '.doc', 'קישור למסמך באתר: מזהה המסמך (לא חובה)', it.doc, 'dir="ltr"')}`;
+     ${inp(path + '.doc', 'קישור למסמך באתר: מזהה המסמך (לא חובה)', it.doc, 'dir="ltr"')}
+     ${inp(path + '.to', 'לחיצה על הטקסט פותחת דף באתר: מזהה הדף (לא חובה)', it.to, 'dir="ltr"')}`;
   if (it.k === 'p') fields = `<label class="fl">דף<select data-p="${path}.pg"><option value="read" ${it.pg === 'read' ? 'selected' : ''}>רשימת קריאה מומלצת</option></select></label>`;
+  const textEd = `${inp(path + '.sub', 'תת-כותרת (לא חובה)', it.sub)}
+     <label class="fl">טקסט המסמך, מוצג בעיצוב האתר${it.k === 'f' ? ' (אם ריק, מוצגים העמודים הסרוקים)' : ''}<textarea class="mdta" data-p="${path}.md" rows="${it.md ? 14 : 3}" dir="rtl">${esc(it.md || '')}</textarea></label>
+     <details class="mdhelp"><summary>איך כותבים: כותרות, הדגשות, רשימות</summary><p class="muted"><b># כותרת</b> פס תכלת · <b>## כותרת</b> פס ירוק · <b>### כותרת</b> כותרת קטנה · <b>- טקסט</b> תבליט (שני רווחים לפני המקף: תת-תבליט) · <b>1. טקסט</b> מספור · <b>**מודגש**</b> · <b>++קו תחתון++</b> · <b>!!אדום!!</b> · <b>&gt; טקסט</b> מסגרת תכלת · <b>=== כותרת</b> כרטיס הערות נפרד מתחת למסמך. שורה ריקה מפרידה בין פסקאות.</p></details>
+     <div class="bar2"><button class="sm" type="button" data-pv="${path}">תצוגה מקדימה</button></div><div class="mdpv" data-pvbox="${path}" hidden></div>`;
+  if (it.k === 'r') fields = `<p class="muted">מזהה הדף: <span dir="ltr">${esc(it.id)}</span></p>${textEd}`;
   if (it.k === 'f') {
     const n = (it.pages || []).length;
-    fields = `${inp(path + '.sub', 'תת-כותרת (לא חובה)', it.sub)}
-     <label class="fl">טקסט המסמך, מוצג בעיצוב האתר (אם ריק, מוצגים העמודים הסרוקים)<textarea class="mdta" data-p="${path}.md" rows="${it.md ? 14 : 3}" dir="rtl">${esc(it.md || '')}</textarea></label>
-     <details class="mdhelp"><summary>איך כותבים: כותרות, הדגשות, רשימות</summary><p class="muted"><b># כותרת</b> פס תכלת · <b>## כותרת</b> פס ירוק · <b>### כותרת</b> כותרת קטנה · <b>- טקסט</b> תבליט (שני רווחים לפני המקף: תת-תבליט) · <b>1. טקסט</b> מספור · <b>**מודגש**</b> · <b>++קו תחתון++</b> · <b>!!אדום!!</b> · <b>&gt; טקסט</b> מסגרת תכלת · <b>=== כותרת</b> כרטיס הערות נפרד מתחת למסמך. שורה ריקה מפרידה בין פסקאות.</p></details>
-     <div class="bar2"><button class="sm" type="button" data-pv="${path}">תצוגה מקדימה</button></div><div class="mdpv" data-pvbox="${path}" hidden></div>
+    fields = `${textEd}
      <p class="muted">מזהה המסמך: <span dir="ltr">${esc(it.key || '')}</span> · ${n ? n + ' עמודים' : 'עדיין לא הועלה'}</p>
      ${n ? `<div class="pgs">${it.pages.slice(0, 6).map(x => `<span>${esc(x)}</span>`).join('')}${n > 6 ? '<span>…</span>' : ''}</div>` : ''}
      <label class="fl">${n ? 'החלפת המסמך' : 'העלאת המסמך'} (PDF או תמונות, לפי סדר העמודים)<input type="file" data-up="${path}" multiple></label>

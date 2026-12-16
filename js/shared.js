@@ -31,4 +31,36 @@ export const KINDS = {
   n: 'מספר טלפון',
   s: 'בקרוב (כותרת בלבד)',
   p: 'דף מיוחד',
+  r: 'דף מידע פתוח (נוהל ציבורי)',
 };
+
+// עדכוני תוכן שמגיעים עם האתר (content/updates/updates.json).
+// כל עדכון מוחל פעם אחת בלבד, ונרשם ב-content.applied. פריטים נמצאים לפי מזהה, ואם הוא השתנה לפי הכותרת.
+export const pendingUpdates = (content, list) => (list || []).filter(u => !(content.applied || []).includes(u.id));
+export function applyContentUpdate(content, u) {
+  const area = id => { const a = content.areas.find(x => x.id === id); if (!a) throw new Error('התחום ' + id + ' לא נמצא'); return a; };
+  const secsOf = a => { const r = [], w = s => { r.push(s); (s.sub || []).forEach(w); }; a.secs.forEach(w); return r; };
+  const locate = (a, id, title) => {
+    const all = secsOf(a).flatMap(s => (s.items || []).map((it, i) => ({ s, it, i })));
+    return all.find(x => x.it.id === id) || all.find(x => title && (x.it.t || '').trim() === title);
+  };
+  for (const o of u.ops) {
+    const a = area(o.area);
+    if (o.op === 'set') {
+      const x = locate(a, o.id, o.find); if (!x) throw new Error('הפריט "' + (o.find || o.id) + '" לא נמצא');
+      Object.assign(x.it, o.set);
+    } else if (o.op === 'add') {
+      const item = JSON.parse(JSON.stringify(o.item)), old = locate(a, item.id);
+      if (old) { old.s.items[old.i] = item; continue; }
+      if (o.after || o.afterFind) {
+        const x = locate(a, o.after, o.afterFind); if (!x) throw new Error('הפריט "' + o.afterFind + '" לא נמצא');
+        x.s.items.splice(x.i + 1, 0, item);
+      } else {
+        const s = secsOf(a).find(v => v.id === o.sec) || secsOf(a).find(v => (v.t || '').startsWith(o.secFind)); if (!s) throw new Error('הסעיף "' + o.secFind + '" לא נמצא');
+        (s.items = s.items || []).push(item);
+      }
+    }
+  }
+  content.applied = [...(content.applied || []), u.id];
+  return content;
+}

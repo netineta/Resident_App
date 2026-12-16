@@ -54,7 +54,7 @@ function render() {
   document.body.classList.toggle('home', view.name === 'home');
   if (view.name !== 'area') delete app.dataset.tint;
   app.classList.toggle('reading', false);
-  ({ home: renderHome, area: renderArea, doc: renderDoc, read: renderRead, track: renderTrack }[view.name] || renderHome)();
+  ({ home: renderHome, area: renderArea, doc: renderDoc, info: renderInfo, read: renderRead, track: renderTrack }[view.name] || renderHome)();
 }
 
 const bannerHtml = (big) => `<header class="banner ${big ? 'big' : ''}"><div class="glow"></div><div class="cloud a"></div><div class="cloud b"></div><div class="cloud c"></div>
@@ -98,8 +98,8 @@ function search(s) {
   const hits = [], low = s.toLowerCase();
   eachItem((it, sec, a) => { if ((it.t + ' ' + sec.t + ' ' + (it.md ? mdPlain(it.md) : TXT[it.key] || '')).toLowerCase().includes(low)) hits.push({ a, sec, it }); });
   (C.books || []).forEach((c, ci) => c.b.forEach(b => { if (b.join(' ').toLowerCase().includes(low)) hits.push({ a: { id: 'read', t: 'רשימת קריאה מומלצת' }, sec: { t: c.t }, it: { t: b[0], id: ci, k: 'b' } }); }));
-  res.innerHTML = hits.length ? hits.map(h => `<button class="item res" data-a="${esc(h.a.id)}" data-i="${esc(h.it.id)}" data-f="${h.it.k === 'f' && !h.it.locked ? 1 : ''}">${esc(h.it.t)}<small>${esc(h.a.t)}${h.sec.t ? ' · ' + esc(h.sec.t) : ''}</small></button>`).join('') : '<p class="muted">לא נמצאו תוצאות. נסו מילה אחרת.</p>';
-  res.querySelectorAll('button').forEach(b => b.onclick = () => b.dataset.a === 'read' ? go({ name: 'read', open: b.dataset.i }) : b.dataset.f ? go({ name: 'doc', id: b.dataset.i }) : go({ name: 'area', id: b.dataset.a, open: b.dataset.i }));
+  res.innerHTML = hits.length ? hits.map(h => `<button class="item res" data-a="${esc(h.a.id)}" data-i="${esc(h.it.id)}" data-f="${h.it.k === 'f' && !h.it.locked ? 1 : ''}" data-r="${h.it.k === 'r' && !h.it.locked ? 1 : ''}">${esc(h.it.t)}<small>${esc(h.a.t)}${h.sec.t ? ' · ' + esc(h.sec.t) : ''}</small></button>`).join('') : '<p class="muted">לא נמצאו תוצאות. נסו מילה אחרת.</p>';
+  res.querySelectorAll('button').forEach(b => b.onclick = () => b.dataset.a === 'read' ? go({ name: 'read', open: b.dataset.i }) : b.dataset.f ? go({ name: 'doc', id: b.dataset.i }) : b.dataset.r ? go({ name: 'info', id: b.dataset.i }) : go({ name: 'area', id: b.dataset.a, open: b.dataset.i }));
   const sb = document.createElement('div'); sb.innerHTML = '<button class="back" type="button">חזרה</button>'; res.prepend(sb);
   sb.firstChild.onclick = () => { $('q').value = ''; search(''); };
 }
@@ -135,10 +135,14 @@ function rowHtml(it) {
   const id = esc(it.id);
   switch (it.k) {
     case 'p': return `<button class="item file" id="${id}" data-pg="${esc(it.pg)}"><span class="ft">${BOOKSVG}${esc(it.t)}</span><small>פתיחה</small></button>`;
+    case 'r': return `<button class="item file" id="${id}" data-info="${id}"><span>${esc(it.t)}</span><small>פתיחה</small></button>`;
     case 'l': return `<a class="item file" id="${id}" href="${esc(it.u)}" target="_blank" rel="noopener"><span>${esc(it.t)}</span><small>קישור חיצוני</small></a>`;
     case 'n': return `<div class="item info" id="${id}"><span><b>${esc(it.t)}</b><br><span class="muted">${(it.lines || []).map(esc).join('<br>')}</span></span><a class="tel" dir="ltr" href="tel:${esc(it.num)}">${esc(it.num)}</a></div>`;
     case 'c': {
       const docBtn = it.doc && mode === 'member' ? `<button class="x" type="button" data-doc="${esc(it.doc)}">פתיחת המסמך</button>` : '';
+      // a checklist line that leads to a page: the text opens the page, the box only marks it done
+      const to = it.to && findItem(it.to);
+      if (to && !to.locked) return `<div class="item cklink"><input type="checkbox" id="${id}" ${checks[it.id] ? 'checked' : ''} aria-label="סימון כבוצע: ${esc(it.t)}"><button type="button" ${to.k === 'r' ? 'data-info' : 'data-doc'}="${esc(to.id)}"><span>${esc(it.t)}</span><small>פתיחה</small></button></div>`;
       return `<label class="item"><input type="checkbox" id="${id}" ${checks[it.id] ? 'checked' : ''}><span style="flex:1">${esc(it.t)}${it.tel ? `<br><a class="tel sm" dir="ltr" href="tel:${esc(it.tel)}">${esc(it.telTxt || it.tel)}</a>` : ''}</span>${docBtn}</label>`;
     }
     case 'f': {
@@ -165,12 +169,13 @@ function renderArea() {
   app.innerHTML = `<div class="top"><button class="back" id="bk">חזרה</button><h1>${esc(a.t)}</h1></div>${mode === 'guest' ? '<p class="note">במצב הדגמה המסמכים נעולים. כניסה עם חשבון מאושר פותחת אותם.</p>' : C.isPublic ? '<p class="note">התוכן המלא עוד לא הועלה למסד הנתונים, ולכן המסמכים עדיין נעולים.</p>' : ''}${a.secs.map((s, si) => secHtml(s, a.id + si)).join('')}`;
   $('bk').onclick = back;
   app.querySelectorAll('[data-doc]').forEach(b => b.onclick = e => { e.preventDefault(); go({ name: 'doc', id: b.dataset.doc }); });
+  app.querySelectorAll('[data-info]').forEach(b => b.onclick = () => go({ name: 'info', id: b.dataset.info }));
   app.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => go({ name: b.dataset.pg }));
   app.querySelectorAll('details.fold').forEach(d => d.ontoggle = () => { openSecs[d.dataset.k] = d.open; });
   app.querySelectorAll('input[type=checkbox]').forEach(c => c.onchange = () => {
     checks[c.id] = c.checked; store.set('checks', checks);
     const d = c.closest('details.fold'); if (!d) return;
-    const all = [...d.querySelectorAll(':scope > .fbody > label input[type=checkbox]')], n = all.filter(x => x.checked).length;
+    const all = [...d.querySelectorAll(':scope > .fbody > .item > input[type=checkbox]')], n = all.filter(x => x.checked).length;
     const cnt = d.querySelector(':scope > summary .cnt'), bar = d.querySelector(':scope > summary .bar i');
     if (cnt) cnt.textContent = n + '/' + all.length; if (bar) bar.style.width = (n / all.length * 100) + '%';
   });
@@ -228,6 +233,14 @@ function renderMd(it, pages) {
   ${pages.length ? '<button class="ghost orig" id="orig" type="button">צפייה במסמך המקורי</button>' : ''}`;
   $('bk').onclick = back;
   const o = $('orig'); if (o) o.onclick = () => go({ name: 'doc', id: view.id, orig: true });
+}
+
+// An open information page (a public procedure): the same look as a text document, with a link to the official source.
+function renderInfo() {
+  const it = findItem(view.id);
+  if (!it || it.locked || !it.md) { app.innerHTML = '<div class="top"><button class="back" id="bk">חזרה</button><h1 class="small">דף מידע</h1></div><p class="note">הדף עדיין לא זמין.</p>'; $('bk').onclick = back; return; }
+  renderMd(it, []);
+  if (it.src && /^https:/.test(it.src.u)) app.insertAdjacentHTML('beforeend', `<a class="item file" href="${esc(it.src.u)}" target="_blank" rel="noopener"><span>${esc(it.src.t)}</span><small>קישור חיצוני</small></a>`);
 }
 
 function renderEmerg() {
