@@ -1,6 +1,7 @@
 // מרכז הידע למתמחה: האפליקציה הראשית.
 import * as FB from './fb.js';
 import { esc } from './shared.js';
+import { mdHtml, mdPlain } from './md.js';
 
 /* ---------- state ---------- */
 const store = {
@@ -43,6 +44,7 @@ function eachItem(cb) {
   const walk = (a, s) => { (s.items || []).forEach(it => cb(it, s, a)); (s.sub || []).forEach(x => walk(a, x)); };
   C.areas.forEach(a => a.secs.forEach(s => walk(a, s)));
 }
+function areaOf(id) { let r; eachItem((it, s, a) => { if (!r && (it.id === id || it.key === id)) r = a; }); return r; }
 function findItem(id) { let r; eachItem(it => { if (!r && (it.id === id || it.key === id)) r = it; }); return r; }
 
 /* ---------- render ---------- */
@@ -51,6 +53,7 @@ function render() {
   $('navTrack').className = view.name === 'track' ? 'on' : '';
   document.body.classList.toggle('home', view.name === 'home');
   if (view.name !== 'area') delete app.dataset.tint;
+  app.classList.toggle('reading', false);
   ({ home: renderHome, area: renderArea, doc: renderDoc, read: renderRead, track: renderTrack }[view.name] || renderHome)();
 }
 
@@ -93,7 +96,7 @@ function search(s) {
   if (!s) { res.hidden = true; main.hidden = false; return; }
   main.hidden = true; res.hidden = false;
   const hits = [], low = s.toLowerCase();
-  eachItem((it, sec, a) => { if ((it.t + ' ' + sec.t + ' ' + (TXT[it.key] || '')).toLowerCase().includes(low)) hits.push({ a, sec, it }); });
+  eachItem((it, sec, a) => { if ((it.t + ' ' + sec.t + ' ' + (it.md ? mdPlain(it.md) : TXT[it.key] || '')).toLowerCase().includes(low)) hits.push({ a, sec, it }); });
   (C.books || []).forEach((c, ci) => c.b.forEach(b => { if (b.join(' ').toLowerCase().includes(low)) hits.push({ a: { id: 'read', t: 'רשימת קריאה מומלצת' }, sec: { t: c.t }, it: { t: b[0], id: ci, k: 'b' } }); }));
   res.innerHTML = hits.length ? hits.map(h => `<button class="item res" data-a="${esc(h.a.id)}" data-i="${esc(h.it.id)}" data-f="${h.it.k === 'f' && !h.it.locked ? 1 : ''}">${esc(h.it.t)}<small>${esc(h.a.t)}${h.sec.t ? ' · ' + esc(h.sec.t) : ''}</small></button>`).join('') : '<p class="muted">לא נמצאו תוצאות. נסו מילה אחרת.</p>';
   res.querySelectorAll('button').forEach(b => b.onclick = () => b.dataset.a === 'read' ? go({ name: 'read', open: b.dataset.i }) : b.dataset.f ? go({ name: 'doc', id: b.dataset.i }) : go({ name: 'area', id: b.dataset.a, open: b.dataset.i }));
@@ -140,7 +143,7 @@ function rowHtml(it) {
     }
     case 'f': {
       const n = (it.pages || []).length;
-      return `<button class="item file" id="${id}" data-doc="${id}"><span>${esc(it.t)}</span><small>${it.key !== 'emerg' && n > 1 ? n + ' עמודים' : 'פתיחה'}</small></button>`;
+      return `<button class="item file" id="${id}" data-doc="${id}"><span>${esc(it.t)}</span><small>${!it.md && it.key !== 'emerg' && n > 1 ? n + ' עמודים' : 'פתיחה'}</small></button>`;
     }
     default: return `<div class="item soon" id="${id}"><span>${esc(it.t)}</span><span class="pill">בקרוב</span></div>`;
   }
@@ -183,6 +186,7 @@ function renderDoc() {
   }
   if (it.key === 'emerg' && C.emerg) return renderEmerg();
   const pages = it.pages || [];
+  if (it.md && !view.orig) return renderMd(it, pages);
   app.innerHTML = `<div class="top"><button class="back" id="bk">חזרה</button><h1 class="small">${esc(it.t)}</h1></div>
   <div class="zbar"><button class="ghost" id="zo" type="button" aria-label="הקטנה">−</button><b id="zl">100%</b><button class="ghost" id="zi" type="button" aria-label="הגדלה">+</button><span class="muted">אפשר גם לצבוט בשתי אצבעות, ולגרור כדי לזוז</span></div>
   <div class="viewer" id="vw"><div class="vin" id="vin">${pages.length ? pages.map((p, i) => `<img data-p="${esc(p)}" alt="${esc(it.t)}, עמוד ${i + 1}" draggable="false">`).join('') : '<p class="muted" style="padding:16px">המסמך עדיין לא הועלה.</p>'}</div></div>`;
@@ -214,6 +218,16 @@ function renderDoc() {
   vw.addEventListener('mousedown', e => { if (z <= 1) return; drag = { x: e.clientX, y: e.clientY, l: vw.scrollLeft, t: vw.scrollTop }; e.preventDefault(); });
   window.onmousemove = e => { if (drag && vw.isConnected) { vw.scrollLeft = drag.l - (e.clientX - drag.x); vw.scrollTop = drag.t - (e.clientY - drag.y); } };
   window.onmouseup = () => { drag = null; };
+}
+
+function renderMd(it, pages) {
+  const a = areaOf(view.id); if (a) app.dataset.tint = a.tint;
+  app.classList.add('reading');
+  app.innerHTML = `<div class="top"><button class="back" id="bk">חזרה</button><h1 class="small"><span>${esc(it.t)}</span>${it.sub ? `<small>${esc(it.sub)}</small>` : ''}</h1></div>
+  ${mdHtml(it.md)}
+  ${pages.length ? '<button class="ghost orig" id="orig" type="button">צפייה במסמך המקורי</button>' : ''}`;
+  $('bk').onclick = back;
+  const o = $('orig'); if (o) o.onclick = () => go({ name: 'doc', id: view.id, orig: true });
 }
 
 function renderEmerg() {

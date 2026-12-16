@@ -1,6 +1,7 @@
 // דף הניהול: אישור מתמחים, עריכת תוכן, העלאת מסמכים, ייבוא וגיבוי.
 import * as FB from './fb.js';
 import { stripPublic, esc, newId, TINTS, KINDS } from './shared.js';
+import { mdHtml, parseMdFile } from './md.js';
 
 const app = document.getElementById('app');
 const $ = id => document.getElementById(id);
@@ -133,7 +134,11 @@ function itemEd(it, path, arr) {
   if (it.k === 'p') fields = `<label class="fl">דף<select data-p="${path}.pg"><option value="read" ${it.pg === 'read' ? 'selected' : ''}>רשימת קריאה מומלצת</option></select></label>`;
   if (it.k === 'f') {
     const n = (it.pages || []).length;
-    fields = `<p class="muted">מזהה המסמך: <span dir="ltr">${esc(it.key || '')}</span> · ${n ? n + ' עמודים' : 'עדיין לא הועלה'}</p>
+    fields = `${inp(path + '.sub', 'תת-כותרת (לא חובה)', it.sub)}
+     <label class="fl">טקסט המסמך, מוצג בעיצוב האתר (אם ריק, מוצגים העמודים הסרוקים)<textarea class="mdta" data-p="${path}.md" rows="${it.md ? 14 : 3}" dir="rtl">${esc(it.md || '')}</textarea></label>
+     <details class="mdhelp"><summary>איך כותבים: כותרות, הדגשות, רשימות</summary><p class="muted"><b># כותרת</b> פס תכלת · <b>## כותרת</b> פס ירוק · <b>### כותרת</b> כותרת קטנה · <b>- טקסט</b> תבליט (שני רווחים לפני המקף: תת-תבליט) · <b>1. טקסט</b> מספור · <b>**מודגש**</b> · <b>++קו תחתון++</b> · <b>!!אדום!!</b> · <b>&gt; טקסט</b> מסגרת תכלת · <b>=== כותרת</b> כרטיס הערות נפרד מתחת למסמך. שורה ריקה מפרידה בין פסקאות.</p></details>
+     <div class="bar2"><button class="sm" type="button" data-pv="${path}">תצוגה מקדימה</button></div><div class="mdpv" data-pvbox="${path}" hidden></div>
+     <p class="muted">מזהה המסמך: <span dir="ltr">${esc(it.key || '')}</span> · ${n ? n + ' עמודים' : 'עדיין לא הועלה'}</p>
      ${n ? `<div class="pgs">${it.pages.slice(0, 6).map(x => `<span>${esc(x)}</span>`).join('')}${n > 6 ? '<span>…</span>' : ''}</div>` : ''}
      <label class="fl">${n ? 'החלפת המסמך' : 'העלאת המסמך'} (PDF או תמונות, לפי סדר העמודים)<input type="file" data-up="${path}" multiple></label>
      <p class="muted">אפשר גם לגרור את הקובץ לכאן. קובץ Word: שומרים קודם כ-PDF, או שולחים ל-Claude.</p>
@@ -206,6 +211,11 @@ function wireEditor(p) {
     openEd.add('areas.' + (W.areas.length - 1)); setDirty(); paneContent();
   };
   const st = $('stagesTa'); if (st) st.oninput = () => { W.stages = st.value.split('\n').map(x => x.trim()).filter(Boolean); setDirty(); };
+  p.querySelectorAll('[data-pv]').forEach(b => b.onclick = () => {
+    const box = p.querySelector(`[data-pvbox="${b.dataset.pv}"]`); box.hidden = !box.hidden;
+    if (!box.hidden) box.innerHTML = mdHtml(getAt(b.dataset.pv + '.md'));
+    b.textContent = box.hidden ? 'תצוגה מקדימה' : 'סגירת התצוגה';
+  });
   p.querySelectorAll('[data-up]').forEach(el => el.onchange = () => uploadDoc(el.dataset.up, [...el.files], p.querySelector(`[data-prog="${el.dataset.up}"]`)));
 }
 
@@ -318,7 +328,7 @@ function paneImport() {
   p.innerHTML = `
    <section class="card2"><h2>ייבוא חבילה מ-Claude</h2>
     <p>כאן מעלים קובץ zip שקיבלת מ-Claude: חבילת תוכן, חבילת מסמכים או חבילת עדכון.</p>
-    <p class="muted">חבילה שכוללת תוכן מחליפה את כל התוכן הקיים. חבילת עדכון מוסיפה מסמכים למקום שלהם ולא נוגעת בשאר. ההעלאה יכולה לקחת כמה דקות, אל תסגרי את הדף עד שמופיעה הודעת סיום.</p>
+    <p class="muted">חבילה שכוללת תוכן מחליפה את כל התוכן הקיים. חבילת עדכון וקבצי MD מעדכנים רק את המסמכים שבהם ולא נוגעים בשאר. ההעלאה יכולה לקחת כמה דקות, אל תסגרי את הדף עד שמופיעה הודעת סיום.</p>
     <label class="fl">בחירת קובץ zip (או גרירה לכאן)<input type="file" id="zipIn"></label>
     <label class="fl">אם המחשב פתח את ה-zip לתיקייה: בחירת התיקייה<input type="file" id="dirIn" webkitdirectory multiple></label>
     <span class="prog" id="zipProg"></span>
@@ -370,6 +380,31 @@ function applyUpdate(u) {
     if (x.text) { TX[x.key] = x.text; txDirty = true; }
   }
 }
+// Text documents: every "key.md" file in the pack updates the document with that key, in every place it appears.
+// A new key is added to the area and section written at the top of the file. Scanned pages already uploaded stay.
+function applyMd(docs) {
+  const done = [], skipped = [];
+  for (const d of docs) {
+    const hits = [];
+    const walk = s => { (s.items || []).forEach(i => { if (i.key === d.key) hits.push(i); }); (s.sub || []).forEach(walk); };
+    W.areas.forEach(a => a.secs.forEach(walk));
+    if (!hits.length) {
+      const a = W.areas.find(v => v.id === d.area);
+      if (!a || !d.sec.length || !d.title) { skipped.push(d.key); continue; }
+      let s = a, list = a.secs;
+      for (const n of d.sec) {
+        let x = list.find(y => (y.t || '').trim() === n);
+        if (!x) { x = { id: newId('s'), t: n, items: [] }; list.push(x); }
+        s = x; list = s.sub = s.sub || [];
+      }
+      if (!s.sub.length) delete s.sub;
+      const it = { id: newId('i'), k: 'f', t: d.title, key: d.key, pages: [] }; (s.items = s.items || []).push(it); hits.push(it);
+    }
+    hits.forEach(i => { i.k = 'f'; i.md = d.md; i.sub = d.sub; if (d.title) i.t = d.title; delete i.locked; });
+    done.push(hits[0].t);
+  }
+  return { done, skipped };
+}
 // Explains storage errors. The server's status tells apart causes that share the code storage/unknown.
 function storeErr(e) {
   const st = e.status || 0, raw = `${e.code || e.message}${st ? ' ' + st : ''}`;
@@ -397,8 +432,12 @@ async function importPack(files) {
     if (upd && firstRun) throw new Error('קודם מייבאים את "חבילת תוכן מלאה", ורק אחריה חבילות עדכון');
     if (dirty && (content || upd)) throw new Error('יש שינויים שלא נשמרו. שמרי אותם קודם בלשונית "תוכן"');
     const imgs = list.filter(f => /(^|\/)docs\/[^/]+\.(jpe?g|png)$/i.test(f.name));
-    if (!content && !imgs.length) throw new Error('לא נמצאו בקובץ תוכן או מסמכים');
-    const ask = upd ? `עדכון של ${upd.items.length} מסמכים: ${upd.items.map(x => x.t).join(', ')}. להעלות?` : content ? `בחבילה ${imgs.length} עמודי מסמכים ותוכן מלא. להעלות ולהחליף את כל התוכן?` : `בחבילה ${imgs.length} עמודי מסמכים (בלי שינוי בתוכן). להעלות?`;
+    const mds = [];
+    for (const f of list.filter(f => /\.md$/i.test(f.name) && !/^readme\.md$/i.test(f.name.split('/').pop()))) mds.push({ key: f.name.split('/').pop().replace(/\.md$/i, ''), ...parseMdFile(await f.async('string')) });
+    if (mds.length && firstRun && !content) throw new Error('קודם מייבאים את "חבילת תוכן מלאה", ורק אחריה חבילות עדכון');
+    if (mds.length && dirty) throw new Error('יש שינויים שלא נשמרו. שמרי אותם קודם בלשונית "תוכן"');
+    if (!content && !imgs.length && !mds.length) throw new Error('לא נמצאו בקובץ תוכן או מסמכים');
+    const ask = mds.length && !content && !upd ? `עדכון הטקסט של ${mds.length} מסמכים${imgs.length ? ` ו-${imgs.length} עמודים סרוקים` : ''}. שאר התוכן לא ישתנה. להמשיך?` : upd ? `עדכון של ${upd.items.length} מסמכים: ${upd.items.map(x => x.t).join(', ')}. להעלות?` : content ? `בחבילה ${imgs.length} עמודי מסמכים ותוכן מלא. להעלות ולהחליף את כל התוכן?` : `בחבילה ${imgs.length} עמודי מסמכים (בלי שינוי בתוכן). להעלות?`;
     if (!confirm(ask)) return say('בוטל.');
     let n = 0;
     const queue = [...imgs];
@@ -414,8 +453,13 @@ async function importPack(files) {
     if (content) { W = content; delete W.isPublic; }
     if (text) { TX = { ...TX, ...text }; txDirty = true; }
     if (upd) applyUpdate(upd);
-    if (content || text || upd) { say('שומר את התוכן…'); await save(); }
-    say(`הייבוא הסתיים: ${imgs.length} עמודים הועלו${content ? ' והתוכן נשמר' : ''}.`);
+    const res = mds.length ? applyMd(mds) : null;
+    if (content || text || upd || res) { say('שומר את התוכן…'); await save(); }
+    const bits = [];
+    if (imgs.length) bits.push(`${imgs.length} עמודים הועלו`);
+    if (res) bits.push(`${res.done.length} מסמכי טקסט עודכנו`);
+    if (content) bits.push('התוכן נשמר');
+    say(`הייבוא הסתיים: ${bits.join(', ')}.${res && res.skipped.length ? ` לא נמצא מקום למסמכים: ${res.skipped.join(', ')}.` : ''}`);
   } catch (er) { say('הייבוא נכשל: ' + storeErr(er)); }
 }
 

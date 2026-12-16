@@ -1,0 +1,105 @@
+// מסמכי טקסט: הופך טקסט פשוט (בסגנון Markdown) לעיצוב האחיד של האתר. התחביר מתועד ב-README.
+import { esc } from './shared.js';
+
+const bdi = (s, cls) => `<bdi dir="ltr"${cls ? ` class="${cls}"` : ''}>${s}</bdi>`;
+// Long chains such as מלא/חלקי/חשדן may break after a slash, never inside a word.
+const txt = s => esc(s).replace(/([א-ת])\/(?=[א-ת]{3})/g, '$1/<wbr>');
+// Emails, Latin terms and number ranges are isolated so they stay in order inside Hebrew text. Runs of ___ become a blank to fill.
+const LEAF = /([\w.+-]+@[\w-]+(?:\.[\w-]+)+)|((?:\d[\d.]* )?[A-Za-z](?:[\w.+&'-]*\w)?(?:(?: \/ | & |[ \/&])(?:\d+ )?[A-Za-z](?:[\w.+&'-]*\w)?)*)|(\d[\d.]*[-–]\d[\d.]*\d|\d[\d.]*[-–]\d)|(_{3,})/g;
+function leaf(t) {
+  let out = '', i = 0;
+  for (const m of t.matchAll(LEAF)) {
+    out += txt(t.slice(i, m.index)); i = m.index + m[0].length;
+    if (m[1]) out += `<a href="mailto:${esc(m[1])}" dir="ltr">${esc(m[1])}</a>`;
+    else if (m[4]) out += `<span class="fillin" style="width:min(${(m[4].length * .5).toFixed(1)}em,calc(100% - 4px))" role="img" aria-label="מקום למילוי"></span>`;
+    else out += bdi(esc(m[0]), m[3] || /^\d/.test(m[0]) ? 'nw' : '');
+  }
+  return out + txt(t.slice(i));
+}
+const MARKS = [
+  [/\*\*(?=[^\s*])(.+?)\*\*(?!\*)/, 'b'],
+  [/\+\+(?=\S)(.+?)\+\+/, 'u'],
+  [/!!(?=\S)(.+?)!!/, 'strong class="red"', 'strong'],
+  [/(?<!:)\/\/(?=\S)(.+?)\/\//, 'em'],
+];
+function inline(t) {
+  let best = null;
+  for (const [re, open, close] of MARKS) { const m = re.exec(t); if (m && (!best || m.index < best.m.index)) best = { m, open, close: close || open }; }
+  if (!best) return leaf(t);
+  const { m, open, close } = best;
+  return leaf(t.slice(0, m.index)) + `<${open}>${inline(m[1])}</${close}>` + inline(t.slice(m.index + m[0].length));
+}
+
+const ITEM = /^(\s*)(-|\d+(?:\.\d+)*\.|[א-ת]\.)\s+(.*)$/;
+const depth = s => Math.floor(s.replace(/\t/g, '  ').length / 2);
+function listHtml(items, lvl = 0) {
+  return `<ul class="mdl${lvl ? ' sub' : ''}">${items.map(x => `<li class="${x.mk === '-' ? 'li-dot' : 'li-num'}">${x.mk === '-' ? '' : `<span class="li-mk">${esc(x.mk)}</span>`}<div>${x.lines.map(inline).join('<br>')}${x.kids.length ? listHtml(x.kids, lvl + 1) : ''}</div></li>`).join('')}</ul>`;
+}
+// Tables become one small card per row, so nothing scrolls sideways on a phone.
+function tableHtml(rows) {
+  const cells = rows.map(r => r.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim())).filter(r => !r.every(c => /^:?-+:?$/.test(c)));
+  const [head, ...body] = cells;
+  return `<div class="trows">${body.map(r => `<dl class="trow">${r.map((c, i) => `<div class="${i ? '' : 'first'}"><dt>${inline(head[i] || '')}</dt><dd>${inline(c)}</dd></div>`).join('')}</dl>`).join('')}</div>`;
+}
+const band = (cls, t) => {
+  const [he, en] = t.split(/\s+\|\s+/), n = /^(\d+\.)\s+(.*)$/.exec(he);
+  return `<h2 class="band ${cls}">${n ? `<span>${n[1]}</span>` : ''}<span class="bt"><span>${inline(n ? n[2] : he)}</span>${en ? `<span class="en" dir="ltr">${esc(en)}</span>` : ''}</span></h2>`;
+};
+function blocks(lines) {
+  let out = '', i = 0;
+  while (i < lines.length) {
+    const l = lines[i]; let m;
+    if (!l.trim()) { i++; continue; }
+    if (/^---+\s*$/.test(l)) { out += '<hr>'; i++; continue; }
+    if ((m = /^(###|##|#!|#)\s+(.*)$/.exec(l))) {
+      out += m[1] === '###' ? `<h3>${inline(m[2])}</h3>` : band({ '#': '', '##': 'g', '#!': 'r' }[m[1]], m[2]);
+      i++; continue;
+    }
+    if (/^>/.test(l)) {
+      const q = []; while (i < lines.length && /^>/.test(lines[i])) q.push(lines[i++].replace(/^> ?/, ''));
+      out += `<div class="mdbox">${blocks(q)}</div>`; continue;
+    }
+    if (/^\s*\|/.test(l)) {
+      const t = []; while (i < lines.length && /^\s*\|/.test(lines[i])) t.push(lines[i++]);
+      out += tableHtml(t); continue;
+    }
+    if (ITEM.test(l)) {
+      const root = [], path = [];
+      while (i < lines.length && lines[i].trim()) {
+        const k = ITEM.exec(lines[i]);
+        if (k) {
+          const d = Math.min(depth(k[1]), path.length), it = { mk: k[2], lines: [k[3]], kids: [] };
+          path.length = d; (d ? path[d - 1].kids : root).push(it); path.push(it);
+        } else if (/^\s/.test(lines[i]) && path.length) path[path.length - 1].lines.push(lines[i].trim());
+        else break;
+        i++;
+      }
+      out += listHtml(root); continue;
+    }
+    const p = [];
+    while (i < lines.length && lines[i].trim() && !/^(#|>|\s*\||---+\s*$)/.test(lines[i]) && !(ITEM.test(lines[i]))) p.push(lines[i++]);
+    out += `<p>${(p.length ? p : [lines[i++]]).map(inline).join('<br>')}</p>`;
+  }
+  return out;
+}
+
+// "=== כותרת" פותח כרטיס נפרד מתחת למסמך (דגשים והערות).
+export function mdHtml(text) {
+  const parts = [{ t: '', l: [] }];
+  for (const l of String(text || '').replace(/\r/g, '').split('\n')) {
+    const m = /^===\s+(.*)$/.exec(l);
+    if (m) parts.push({ t: m[1], l: [] }); else parts[parts.length - 1].l.push(l);
+  }
+  return parts.filter(p => p.t || p.l.some(x => x.trim())).map(p => p.t
+    ? `<section class="paper notes"><h2>${inline(p.t)}</h2>${blocks(p.l)}</section>`
+    : `<article class="paper">${blocks(p.l)}</article>`).join('');
+}
+
+// קובץ md: שורות הגדרה בין שני קווי "---" ואחריהן הטקסט.
+export function parseMdFile(raw) {
+  const s = String(raw).replace(/^﻿/, '').replace(/\r/g, ''), m = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(s), meta = {};
+  if (m) m[1].split('\n').forEach(l => { const k = l.indexOf(':'); if (k > 0) meta[l.slice(0, k).trim()] = l.slice(k + 1).trim(); });
+  return { title: meta['כותרת'] || '', sub: meta['תת-כותרת'] || '', area: meta['תחום'] || '', sec: meta['סעיף'] ? meta['סעיף'].split('>').map(x => x.trim()) : [], md: (m ? m[2] : s).trim() };
+}
+
+export const mdPlain = t => String(t || '').replace(/\*\*|\+\+|!!|\/\//g, '').replace(/^[#>=!|\s-]+/gm, '').replace(/\|/g, ' ');
