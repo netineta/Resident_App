@@ -70,6 +70,16 @@ export function applyContentUpdate(content, u) {
     if (o.op === 'set') {
       const x = locate(a, o.id, o.find); if (!x) throw new Error('הפריט "' + (o.find || o.id) + '" לא נמצא');
       Object.assign(x.it, o.set);
+    } else if (o.op === 'replace') {
+      // החלפת קטעים בתוך הטקסט של דף קיים, בלי לגעת בשאר הטקסט. קטע שכבר הוחלף לא מוחלף שוב.
+      const x = locate(a, o.id, o.find); if (!x) throw new Error('הפריט "' + (o.find || o.id) + '" לא נמצא');
+      let md = x.it.md || '';
+      for (const [from, to] of o.replace) {
+        if (md.includes(to)) continue;
+        if (!md.includes(from)) throw new Error('הטקסט של "' + x.it.t + '" שונה, והקטע להחלפה לא נמצא');
+        md = md.split(from).join(to);
+      }
+      x.it.md = md;
     } else if (o.op === 'sec') {
       // סעיף חדש בסוף התחום. אם הוא כבר קיים, לא נוצר שוב.
       if (!a.secs.some(x => x.id === o.add.id)) a.secs.push({ items: [], ...JSON.parse(JSON.stringify(o.add)) });
