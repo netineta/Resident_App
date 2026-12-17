@@ -49,6 +49,13 @@ export function applyContentUpdate(content, u) {
     if (!s) throw new Error('הסעיף "' + (o.secFind || o.sec) + '" לא נמצא'); return s;
   };
   for (const o of u.ops) {
+    if (o.op === 'emerg') {
+      // חלק נוסף בסעיף של "תמצית פעולות ראשוניות במקרי חירום", מתחת לשלבים הקיימים. חלק עם אותה כותרת מוחלף.
+      const s = ((content.emerg || {}).secs || []).find(v => (v.t || '').trim() === o.find);
+      if (!s) throw new Error('הסעיף "' + o.find + '" בתמצית החירום לא נמצא');
+      s.parts = [...(s.parts || []).filter(x => x.t !== o.part.t), o.part];
+      continue;
+    }
     const a = area(o.area);
     if (o.op === 'set') {
       const x = locate(a, o.id, o.find); if (!x) throw new Error('הפריט "' + (o.find || o.id) + '" לא נמצא');
