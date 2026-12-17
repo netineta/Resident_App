@@ -50,6 +50,16 @@ export function applyContentUpdate(content, u) {
   };
   for (const o of u.ops) {
     if (o.op === 'emerg') {
+      // dropContacts: הסרת שורות מרשימת אנשי הקשר שבראש התמצית, לפי השם.
+      if (o.dropContacts) {
+        const key = t => String(t || '').replace(/[^א-ת]/g, ''), list = (content.emerg || {}).contacts || [];
+        for (const n of o.dropContacts) {
+          const i = list.findIndex(c => key(c[0]) === key(n));
+          if (i < 0) throw new Error('"' + n + '" לא נמצא באנשי הקשר שבתמצית החירום');
+          list.splice(i, 1);
+        }
+        continue;
+      }
       // חלק נוסף בסעיף של "תמצית פעולות ראשוניות במקרי חירום", מתחת לשלבים הקיימים. חלק עם אותה כותרת מוחלף.
       const s = ((content.emerg || {}).secs || []).find(v => (v.t || '').trim() === o.find);
       if (!s) throw new Error('הסעיף "' + o.find + '" בתמצית החירום לא נמצא');
