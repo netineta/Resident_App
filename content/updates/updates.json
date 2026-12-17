@@ -68,5 +68,57 @@
     }
    }
   ]
+ },
+ {
+  "id": "2026-12-17-call",
+  "t": "תורנויות מחלקה: קישורים לנהלים המקוריים, ושני תרחישים שיתווספו בהמשך",
+  "ops": [
+   {
+    "op": "add",
+    "area": "call",
+    "sec": "s-1c",
+    "secFind": "הגבלות",
+    "item": {
+     "id": "i-src-restraint",
+     "k": "l",
+     "t": "הנוהל המקורי: בידוד וקשירה (משרד הבריאות, PDF)",
+     "u": "https://www.gov.il/BlobFolder/policy/mk10-2018/he/files_circulars_mk_mk10_2018.pdf"
+    }
+   },
+   {
+    "op": "add",
+    "area": "call",
+    "sec": "s-1c",
+    "secFind": "הגבלות",
+    "item": {
+     "id": "i-src-watch",
+     "k": "l",
+     "t": "הנוהל המקורי: שמירה מיוחדת, השגחה והסתכלות (משרד הבריאות, PDF)",
+     "u": "https://www.gov.il/BlobFolder/policy/mtl51-016/he/files_circulars_mtl_MTL51-016.pdf"
+    }
+   },
+   {
+    "op": "add",
+    "area": "call",
+    "sec": "s-1a",
+    "secFind": "דגשים טיפוליים ותרחישים נפוצים",
+    "item": {
+     "id": "i-scn-escape",
+     "k": "s",
+     "t": "דיווח על מטופל שבורח"
+    }
+   },
+   {
+    "op": "add",
+    "area": "call",
+    "sec": "s-1a",
+    "secFind": "דגשים טיפוליים ותרחישים נפוצים",
+    "item": {
+     "id": "i-scn-return",
+     "k": "s",
+     "t": "התנהלות עם מטופל שחוזר ממוסד רפואי אחר (אחרי מיון, אשפוז וכו׳)"
+    }
+   }
+  ]
  }
 ]

@@ -365,6 +365,16 @@
        "k": "f",
        "t": "הגישה לטיפול באינסומניה בתורנות",
        "locked": true
+      },
+      {
+       "id": "i-scn-escape",
+       "k": "s",
+       "t": "דיווח על מטופל שבורח"
+      },
+      {
+       "id": "i-scn-return",
+       "k": "s",
+       "t": "התנהלות עם מטופל שחוזר ממוסד רפואי אחר (אחרי מיון, אשפוז וכו׳)"
       }
      ]
     },
@@ -383,6 +393,18 @@
        "k": "f",
        "t": "הגבלה סביבתית (בידוד)",
        "locked": true
+      },
+      {
+       "id": "i-src-restraint",
+       "k": "l",
+       "t": "הנוהל המקורי: בידוד וקשירה (משרד הבריאות, PDF)",
+       "u": "https://www.gov.il/BlobFolder/policy/mk10-2018/he/files_circulars_mk_mk10_2018.pdf"
+      },
+      {
+       "id": "i-src-watch",
+       "k": "l",
+       "t": "הנוהל המקורי: שמירה מיוחדת, השגחה והסתכלות (משרד הבריאות, PDF)",
+       "u": "https://www.gov.il/BlobFolder/policy/mtl51-016/he/files_circulars_mtl_MTL51-016.pdf"
       }
      ]
     },
@@ -1480,6 +1502,7 @@
  ],
  "isPublic": true,
  "applied": [
-  "2026-12-16-procedures"
+  "2026-12-16-procedures",
+  "2026-12-17-call"
  ]
 }
