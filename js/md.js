@@ -22,7 +22,10 @@ const MARKS = [
   [/!!(?=\S)(.+?)!!/, 'strong class="red"', 'strong'],
   [/(?<!:)\/\/(?=\S)(.+?)\/\//, 'em'],
 ];
+const LINK = /\[([^\[\]]+)\]\((https?:\/\/[^\s()]+)\)/;
 function inline(t) {
+  const a = LINK.exec(t);
+  if (a) return inline(t.slice(0, a.index)) + `<a href="${esc(a[2])}" target="_blank" rel="noopener">${leaf(a[1])}</a>` + inline(t.slice(a.index + a[0].length));
   let best = null;
   for (const [re, open, close] of MARKS) { const m = re.exec(t); if (m && (!best || m.index < best.m.index)) best = { m, open, close: close || open }; }
   if (!best) return leaf(t);
@@ -110,4 +113,4 @@ export function parseMdFile(raw) {
   return { title: meta['כותרת'] || '', sub: meta['תת-כותרת'] || '', area: meta['תחום'] || '', sec: meta['סעיף'] ? meta['סעיף'].split('>').map(x => x.trim()) : [], md: (m ? m[2] : s).trim() };
 }
 
-export const mdPlain = t => String(t || '').replace(/\*\*|\+\+|!!|\/\//g, '').replace(/^[#>=!+|\s-]+/gm, '').replace(/\|/g, ' ');
+export const mdPlain = t => String(t || '').replace(/\[([^\[\]]+)\]\(https?:[^\s()]+\)/g, '$1').replace(/\*\*|\+\+|!!|\/\//g, '').replace(/^[#>=!+|\s-]+/gm, '').replace(/\|/g, ' ');
