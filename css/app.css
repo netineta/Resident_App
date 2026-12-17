@@ -395,3 +395,8 @@ body:has(#app[data-tint]) #mode{top:calc(env(safe-area-inset-top,0px) + 30px);le
 a.item[target="_blank"] small::after{content:"";display:inline-block;width:.95em;height:.95em;margin-inline-start:.4em;vertical-align:-.12em;background:currentColor;-webkit-mask:var(--ext) center/contain no-repeat;mask:var(--ext) center/contain no-repeat}
 /* inside a sentence the icon is made of no-break spaces, so it never drops alone to the next line */
 .paper a[target="_blank"]::after{content:"\a0\a0\a0\a0";content:"\a0\a0\a0\a0" / " (קישור חיצוני)";background:currentColor;-webkit-mask:var(--ext) left center/.82em .82em no-repeat;mask:var(--ext) left center/.82em .82em no-repeat}
+
+/* ---- checklists: a small list icon next to the title ---- */
+.fold.cl>summary{grid-template-columns:1fr auto}
+.fold.cl>summary .ft{gap:8px}
+.fold.cl.full>summary .ck{margin:0;flex:none}

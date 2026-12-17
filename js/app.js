@@ -141,6 +141,8 @@ function renderDQ() {
 
 /* ---------- areas ---------- */
 const BOOKSVG = '<svg class="bk" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2z"/><path d="M12 6v14"/></svg>';
+// a list with ticks (right to left): marks every checklist
+const LISTSVG = '<svg class="bk" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 5.5l-2.5 2.5L17 6.5M21 11.5L18.5 14 17 12.5M21 17.5L18.5 20 17 18.5M13 7H3M13 13H3M13 19H3"/></svg>';
 const openSecs = {};
 const lockedHtml = it => `<div class="item file locked" id="${esc(it.id)}"><span>${esc(it.t)}</span><span class="lock">${mode === 'member' ? 'עוד לא הועלה' : 'למתמחים בלבד'}</span></div>`;
 function rowHtml(it) {
@@ -173,7 +175,7 @@ function secHtml(s, key, nested) {
   const head = s.h ? `<h2>${esc(s.h)}</h2>` : '';
   if (cs.length || s.fold || nested) {
     const n = cs.filter(i => checks[i.id]).length, hasOpen = (s.items || []).some(i => i.id === view.open);
-    return `${head}<details class="fold ${cs.length ? 'cl' : ''} ${cs.length && n === cs.length ? 'full' : ''}" data-k="${key}" ${openSecs[key] || hasOpen ? 'open' : ''}><summary><span class="ft">${esc(s.t)}${cs.length ? '<i class="ck" role="img" aria-label="הרשימה הושלמה"></i>' : ''}</span><span class="cnt muted">${cs.length ? n + '/' + cs.length : ''}</span>${cs.length ? `<span class="bar"><i style="width:${n / cs.length * 100}%"></i></span><span class="opn"><span class="o1">לפתיחת הרשימה המלאה</span><span class="o2">לסגירת הרשימה</span></span>` : ''}</summary><div class="sec fbody">${body}</div></details>`;
+    return `${head}<details class="fold ${cs.length ? 'cl' : ''} ${cs.length && n === cs.length ? 'full' : ''}" data-k="${key}" ${openSecs[key] || hasOpen ? 'open' : ''}><summary><span class="ft">${cs.length ? `${LISTSVG}<span>${esc(s.t)}</span><i class="ck" role="img" aria-label="הרשימה הושלמה"></i>` : esc(s.t)}</span><span class="cnt muted">${cs.length ? n + '/' + cs.length : ''}</span>${cs.length ? `<span class="bar"><i style="width:${n / cs.length * 100}%"></i></span><span class="opn"><span class="o1">לפתיחת הרשימה המלאה</span><span class="o2">לסגירת הרשימה</span></span>` : ''}</summary><div class="sec fbody">${body}</div></details>`;
   }
   return `${head}<section class="sec">${s.t ? `<h2>${esc(s.t)}</h2>` : ''}${body}</section>`;
 }
