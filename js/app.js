@@ -19,8 +19,16 @@ let stages = store.get('stages', {});
 let track = store.get('track', null) || {
   start: '', example: true, rots: [
     { n: 'מחלקה סגורה', m: 12, done: false }, { n: 'מחלקה פתוחה', m: 6, done: false }, { n: 'מרפאה', m: 12, done: false },
-    { n: 'פסיכיאטריה של הילד והמתבגר', m: 6, done: false }, { n: 'נוירולוגיה', m: 3, done: false }, { n: 'מדעי יסוד', m: 6, done: false }],
+    { n: 'פסיכיאטריה של הילד והמתבגר', m: 6, done: false }, { n: 'נוירולוגיה', m: 6, done: false }, { n: 'מדעי יסוד', m: 6, done: false }, { n: 'אלקטיב', m: 6, done: false }],
 };
+/* once: a saved plan that still has exactly the old example rotations gets the corrected ones (order, dates and marks stay) */
+if (!track.v) {
+  const old = 'מדעי יסוד6|מחלקה סגורה12|מחלקה פתוחה6|מרפאה12|נוירולוגיה3|פסיכיאטריה של הילד והמתבגר6'.split('|').sort().join('|');
+  if (track.rots.filter(r => !r.br).map(r => r.n + r.m + (r.u || '')).sort().join('|') === old) {
+    track.rots.find(r => r.n === 'נוירולוגיה').m = 6; track.rots.push({ n: 'אלקטיב', m: 6, done: false });
+  }
+  track.v = 2; if (store.get('track', null)) store.set('track', track);
+}
 let view = { name: 'home' }, stack = [];
 const app = document.getElementById('app');
 const $ = id => document.getElementById(id);
@@ -302,7 +310,7 @@ function schedule(rots) {
   return { rows, end: cur };
 }
 function saveTrack() { track.example = false; store.set('track', track); }
-let addBr = false;
+let addBr = false, editRot = -1;
 function renderTrack() {
   const sy = track.start ? +track.start.slice(0, 4) : 0, sm = track.start ? +track.start.slice(5, 7) : 0;
   const Y = new Date().getFullYear(), sch = schedule(track.rots), cur = sch.end, N = track.rots.length;
@@ -310,7 +318,10 @@ function renderTrack() {
     const { dates, isNow } = sch.rows[i];
     return `<div class="item rot ${isNow ? 'now' : ''} ${r.br ? 'brk' : ''}">${r.br ? '' : `<input type="checkbox" id="rot${i}" data-i="${i}" ${r.done ? 'checked' : ''} aria-label="סימון השלמה: ${esc(r.n)}">`}
       <div class="info"><b>${esc(r.n)}</b>${r.br ? '<span class="pill">הפסקה</span>' : ''}${isNow ? '<span class="pill">עכשיו</span>' : ''}<div class="dates">${dates}</div>
-      <div class="acts"><button class="x" type="button" data-mv="${i}" data-d="-1">למעלה</button><button class="x" type="button" data-mv="${i}" data-d="1">למטה</button><button class="x" type="button" data-del="${i}">הסרה</button></div></div>
+      ${editRot === i ? `<form class="edm" data-i="${i}"><div class="stp"><button type="button" data-st1="-1" aria-label="פחות">−</button><input class="field" type="number" inputmode="numeric" min="1" max="400" step="1" required value="${r.m}" aria-label="משך: ${esc(r.n)}"><button type="button" data-st1="1" aria-label="יותר">+</button></div>
+        <select class="field" aria-label="יחידת זמן"><option value="m">חודשים</option><option value="d" ${r.u === 'd' ? 'selected' : ''}>ימים</option></select>
+        <button class="btn" type="submit">שמירה</button><button class="x" type="button" data-cancel>ביטול</button></form>` : ''}
+      <div class="acts" ${editRot === i ? 'hidden' : ''}><button class="x ed" type="button" data-ed="${i}" aria-label="עריכת משך: ${esc(r.n)}">עריכת משך</button><button class="x" type="button" data-mv="${i}" data-d="-1">למעלה</button><button class="x" type="button" data-mv="${i}" data-d="1">למטה</button><button class="x" type="button" data-del="${i}">הסרה</button></div></div>
       <button class="grip" type="button" data-grip="${i}" aria-label="גרירה לשינוי הסדר: ${esc(r.n)}, מקום ${i + 1} מתוך ${N}. אפשר גם עם החיצים במקלדת"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14M5 12h14M5 16h14"/></svg></button></div>`;
   }).join('');
   const rr = track.rots.filter(r => !r.br), br = track.rots.filter(r => r.br), dn = rr.filter(r => r.done), done = dn.length;
@@ -340,9 +351,21 @@ function renderTrack() {
   $('bk').onclick = back;
   const setStart = () => { const m = $('sm').value, y = $('sy').value; if (m && y) { track.start = y + '-' + String(m).padStart(2, '0') + '-01'; saveTrack(); renderTrack(); } };
   $('sm').onchange = setStart; $('sy').onchange = setStart;
-  app.querySelectorAll('.rot input').forEach(c => c.onchange = () => { track.rots[c.dataset.i].done = c.checked; saveTrack(); renderTrack(); });
-  app.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { track.rots.splice(b.dataset.del, 1); saveTrack(); renderTrack(); });
-  app.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => { const i = +b.dataset.mv, j = i + +b.dataset.d; if (j < 0 || j >= track.rots.length) return; const t = track.rots[i]; track.rots[i] = track.rots[j]; track.rots[j] = t; saveTrack(); renderTrack(); });
+  app.querySelectorAll('.rot input[type=checkbox]').forEach(c => c.onchange = () => { track.rots[c.dataset.i].done = c.checked; saveTrack(); renderTrack(); });
+  app.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => { editRot = +b.dataset.ed; renderTrack(); });
+  const ef = app.querySelector('.edm');
+  if (ef) {
+    const f = ef.querySelector('input'), close = () => { const i = editRot; editRot = -1; renderTrack(); const b = app.querySelector(`[data-ed="${i}"]`); if (b) b.focus({ preventScroll: true }); };
+    ef.querySelectorAll('[data-st1]').forEach(b => b.onclick = () => { f.value = Math.max(1, Math.min(400, (Math.round(+f.value) || 0) + +b.dataset.st1)); });
+    ef.querySelector('[data-cancel]').onclick = close;
+    ef.onkeydown = e => { if (e.key === 'Escape') close(); };
+    ef.onsubmit = e => {
+      e.preventDefault(); const r = track.rots[ef.dataset.i], m = Math.round(+f.value); if (!(m >= 1)) return;
+      r.m = m; if (ef.querySelector('select').value === 'd') r.u = 'd'; else delete r.u; saveTrack(); close();
+    };
+  }
+  app.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { editRot = -1; track.rots.splice(b.dataset.del, 1); saveTrack(); renderTrack(); });
+  app.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => { editRot = -1; const i = +b.dataset.mv, j = i + +b.dataset.d; if (j < 0 || j >= track.rots.length) return; const t = track.rots[i]; track.rots[i] = track.rots[j]; track.rots[j] = t; saveTrack(); renderTrack(); });
   setupDrag($('rots'));
   const rn = $('rn');
   app.querySelectorAll('.chip').forEach(b => b.onclick = () => {
@@ -355,7 +378,7 @@ function renderTrack() {
   };
 }
 
-function moveRot(i, j) { const [r] = track.rots.splice(i, 1); track.rots.splice(j, 0, r); saveTrack(); renderTrack(); }
+function moveRot(i, j) { editRot = -1; const [r] = track.rots.splice(i, 1); track.rots.splice(j, 0, r); saveTrack(); renderTrack(); }
 /* Drag to reorder: from the handle at once, with a mouse from anywhere on the row, by touch after a short press. */
 function setupDrag(box) {
   const els = [...box.querySelectorAll('.rot')];
@@ -401,7 +424,7 @@ function setupDrag(box) {
     el.addEventListener('pointerdown', e => {
       if (d || p || !e.isPrimary || e.button) return;
       const grip = e.target.closest('.grip');
-      if (!grip && e.target.closest('button,input')) return;
+      if (!grip && e.target.closest('button,input,.edm')) return;
       p = { i, id: e.pointerId, x: e.clientX, y: e.clientY, touch: e.pointerType !== 'mouse' && !grip };
       if (p.touch) p.t = setTimeout(begin, 280);
     });
@@ -430,7 +453,7 @@ function setupDrag(box) {
 function setupChrome() {
   $('nav').hidden = false; $('mode').hidden = false;
   $('navHome').onclick = home;
-  $('navTrack').onclick = () => { if (view.name !== 'track') go({ name: 'track' }); };
+  $('navTrack').onclick = () => { editRot = -1; if (view.name !== 'track') go({ name: 'track' }); };
   const sos = C.sos || { label: 'לחצן מצוקה', num: '02-6551500', tel: '+97226551500' };
   $('sosLbl').textContent = sos.label || 'לחצן מצוקה';
   $('sosNum').textContent = sos.num; $('sosCall').href = 'tel:' + sos.tel;

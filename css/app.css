@@ -368,7 +368,7 @@ body:has(#app[data-tint]) #mode{top:calc(env(safe-area-inset-top,0px) + 30px);le
 @media (prefers-reduced-motion: reduce){.rots.dragging .rot{transition:none}}
 .rot .info{display:block;padding:0;margin:0;border:0;background:none}
 .rot .info .pill{margin-inline-start:8px}
-.rot .acts{display:flex;flex-direction:row;gap:16px}
+.rot .acts{display:flex;flex-direction:row;gap:0 16px}
 
 /* checklists: an invitation to open the list. The green V appears only when every line is done */
 .fold.cl .ck{display:none}
@@ -379,3 +379,13 @@ body:has(#app[data-tint]) #mode{top:calc(env(safe-area-inset-top,0px) + 30px);le
 .fold.cl[open]>summary .opn::after{transform:translateY(2px) rotate(225deg)}
 .fold.cl>summary .o2,.fold.cl[open]>summary .o1{display:none}
 .fold.cl[open]>summary .o2{display:inline}
+
+/* residency plan: editing the length of a rotation */
+.rot .acts .ed{color:var(--blue);font-weight:700}
+.edm{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0 4px;cursor:default}
+.edm .stp{display:flex;align-items:center;gap:4px}
+.edm .stp button{width:44px;height:44px;border-radius:12px;border:2px solid var(--line);background:var(--sky-soft);color:var(--blue);font-size:1.3rem;font-weight:700;line-height:1;padding:0}
+.edm .field{height:44px;padding:6px 8px}
+.edm input.field{width:56px;text-align:center;font-weight:700;-moz-appearance:textfield;appearance:textfield;-webkit-user-select:text;user-select:text}
+.edm input::-webkit-inner-spin-button,.edm input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.edm .btn{min-height:44px;padding:8px 18px}
