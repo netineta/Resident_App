@@ -70,6 +70,9 @@ export function applyContentUpdate(content, u) {
     if (o.op === 'set') {
       const x = locate(a, o.id, o.find); if (!x) throw new Error('הפריט "' + (o.find || o.id) + '" לא נמצא');
       Object.assign(x.it, o.set);
+    } else if (o.op === 'sec') {
+      // סעיף חדש בסוף התחום. אם הוא כבר קיים, לא נוצר שוב.
+      if (!a.secs.some(x => x.id === o.add.id)) a.secs.push({ items: [], ...JSON.parse(JSON.stringify(o.add)) });
     } else if (o.op === 'sub') {
       // תת-סעיף בתוך סעיף קיים. אם הוא כבר קיים, לא נוצר שוב.
       const s = secOf(a, o); s.sub = s.sub || [];

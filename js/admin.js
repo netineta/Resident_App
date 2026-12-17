@@ -149,7 +149,7 @@ function setAt(path, v) { const ks = path.split('.'), last = ks.pop(); const o =
 function itemEd(it, path, arr) {
   const kindSel = `<label class="fl">סוג<select data-kind="${path}">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}" ${it.k === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`;
   let fields = '';
-  if (it.k === 'l') fields = inp(path + '.u', 'כתובת הקישור', it.u, 'dir="ltr" type="url"');
+  if (it.k === 'l') fields = it.ref ? `<p class="muted">אותו קישור כמו <span dir="ltr">${esc(it.ref)}</span>. את הכתובת עורכים שם.</p>` : inp(path + '.u', 'כתובת הקישור', it.u, 'dir="ltr" type="url"');
   if (it.k === 'n') fields = inp(path + '.num', 'מספר', it.num, 'dir="ltr"') + `<label class="fl">שורות הסבר (שורה לכל פרט)<textarea data-lines="${path}" rows="2">${esc((it.lines || []).join('\n'))}</textarea></label>`;
   if (it.k === 'c') fields = `<div class="grid2">${inp(path + '.tel', 'טלפון לחיוג (לא חובה)', it.tel, 'dir="ltr"')}${inp(path + '.telTxt', 'הטלפון כפי שיוצג', it.telTxt, 'dir="ltr"')}</div>
      <label class="chk"><input type="checkbox" data-b="${path}.privTel" ${it.privTel ? 'checked' : ''}>להסתיר את הטלפון במצב הדגמה</label>

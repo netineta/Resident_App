@@ -145,7 +145,14 @@ const BOOKSVG = '<svg class="bk" viewBox="0 0 24 24" aria-hidden="true"><path d=
 const LISTSVG = '<svg class="bk" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 5.5l-2.5 2.5L17 6.5M21 11.5L18.5 14 17 12.5M21 17.5L18.5 20 17 18.5M13 7H3M13 13H3M13 19H3"/></svg>';
 const openSecs = {};
 const lockedHtml = it => `<div class="item file locked" id="${esc(it.id)}"><span>${esc(it.t)}</span><span class="lock">${mode === 'member' ? 'עוד לא הועלה' : 'למתמחים בלבד'}</span></div>`;
+// a link listed in another area as well (ref): always takes the address from the original item
+function linkOf(it) {
+  let o = findItem(it.ref);
+  if (!o || o.k !== 'l') { o = null; eachItem(x => { if (!o && x.k === 'l' && !x.ref && x.t === it.t) o = x; }); }
+  return o && { ...o, id: it.id, t: it.t };
+}
 function rowHtml(it) {
+  if (it.k === 'l' && it.ref && !it.locked) { it = linkOf(it); if (!it) return ''; }
   if (it.hide) return '';   // opened only from a checklist line or from search
   if (it.locked) return lockedHtml(it);
   const id = esc(it.id);

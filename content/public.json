@@ -445,6 +445,19 @@
        ]
       }
      ]
+    },
+    {
+     "items": [
+      {
+       "id": "i-debrief-call",
+       "k": "l",
+       "t": "תחקור - כמעט ואירוע",
+       "ref": "i-2a"
+      }
+     ],
+     "id": "s-debrief-call",
+     "t": "",
+     "h": "דיווח"
     }
    ]
   },
@@ -513,6 +526,19 @@
        "u": "https://psychiatryzone.netlify.app/"
       }
      ]
+    },
+    {
+     "items": [
+      {
+       "id": "i-debrief-er",
+       "k": "l",
+       "t": "תחקור - כמעט ואירוע",
+       "ref": "i-2a"
+      }
+     ],
+     "id": "s-debrief-er",
+     "t": "",
+     "h": "דיווח"
     }
    ]
   },
@@ -1535,6 +1561,7 @@
   "2026-12-17-call",
   "2026-12-17-neurology",
   "2026-12-17-clinics",
-  "2026-12-17-call-watch"
+  "2026-12-17-call-watch",
+  "2026-12-17-debrief"
  ]
 }
