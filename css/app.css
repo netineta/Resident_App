@@ -350,3 +350,32 @@ body:has(#app[data-tint]) #mode{top:calc(env(safe-area-inset-top,0px) + 30px);le
 .mdf .en{font-size:.88rem;font-weight:500;line-height:1.3;opacity:.82}
 .mdfb{padding:14px;display:flex;flex-direction:column;gap:12px}
 .mdfb .trow>div{grid-template-columns:minmax(0,6.2em) minmax(0,1fr)}
+
+/* residency plan: drag to reorder, and the total at the bottom */
+.rots{display:flex;flex-direction:column;gap:10px}
+.rots .rot{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:grab}
+.grip{flex:none;align-self:stretch;width:44px;min-height:44px;margin-inline-end:-8px;border:0;background:none;color:var(--muted);display:grid;place-items:center;border-radius:12px;touch-action:none;cursor:grab}
+.grip svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.rots.dragging .rot{transition:transform .18s ease;cursor:grabbing}
+.rots.dragging .rot.drag{transition:none;position:relative;z-index:5;border-color:var(--blue);box-shadow:0 12px 28px rgba(31,51,80,.22)}
+.sum{gap:8px}
+.sum .tot{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.sum .tot span{font-weight:600}
+.sum .tot b{font-family:"Heebo","Assistant",Arial,sans-serif;font-size:1.5rem;font-weight:700;line-height:1.2}
+.sum dl{margin:0;display:flex;flex-direction:column}
+.sum dl div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+.sum dt{color:var(--muted)} .sum dd{margin:0;font-weight:600}
+@media (prefers-reduced-motion: reduce){.rots.dragging .rot{transition:none}}
+.rot .info{display:block;padding:0;margin:0;border:0;background:none}
+.rot .info .pill{margin-inline-start:8px}
+.rot .acts{display:flex;flex-direction:row;gap:16px}
+
+/* checklists: an invitation to open the list. The green V appears only when every line is done */
+.fold.cl .ck{display:none}
+.fold.cl.full>summary .ck{display:inline-grid;margin-inline-start:8px;vertical-align:middle}
+.fold.cl>summary::after{content:none}
+.fold.cl>summary .opn{grid-column:1/-1;grid-row:3;display:flex;align-items:center;justify-content:center;gap:8px;min-height:40px;border-radius:12px;background:var(--sky-soft);color:var(--blue);font-size:.95rem;font-weight:700}
+.fold.cl>summary .opn::after{content:"";width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+.fold.cl[open]>summary .opn::after{transform:translateY(2px) rotate(225deg)}
+.fold.cl>summary .o2,.fold.cl[open]>summary .o1{display:none}
+.fold.cl[open]>summary .o2{display:inline}

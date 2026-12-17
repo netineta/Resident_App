@@ -165,7 +165,7 @@ function secHtml(s, key, nested) {
   const head = s.h ? `<h2>${esc(s.h)}</h2>` : '';
   if (cs.length || s.fold || nested) {
     const n = cs.filter(i => checks[i.id]).length, hasOpen = (s.items || []).some(i => i.id === view.open);
-    return `${head}<details class="fold ${cs.length ? 'cl' : ''}" data-k="${key}" ${openSecs[key] || hasOpen ? 'open' : ''}><summary><span class="ft">${cs.length ? '<i class="ck"></i>' : ''}${esc(s.t)}</span><span class="cnt muted">${cs.length ? n + '/' + cs.length : ''}</span>${cs.length ? `<span class="bar"><i style="width:${n / cs.length * 100}%"></i></span>` : ''}</summary><div class="sec fbody">${body}</div></details>`;
+    return `${head}<details class="fold ${cs.length ? 'cl' : ''} ${cs.length && n === cs.length ? 'full' : ''}" data-k="${key}" ${openSecs[key] || hasOpen ? 'open' : ''}><summary><span class="ft">${esc(s.t)}${cs.length ? '<i class="ck" role="img" aria-label="הרשימה הושלמה"></i>' : ''}</span><span class="cnt muted">${cs.length ? n + '/' + cs.length : ''}</span>${cs.length ? `<span class="bar"><i style="width:${n / cs.length * 100}%"></i></span><span class="opn"><span class="o1">לפתיחת הרשימה המלאה</span><span class="o2">לסגירת הרשימה</span></span>` : ''}</summary><div class="sec fbody">${body}</div></details>`;
   }
   return `${head}<section class="sec">${s.t ? `<h2>${esc(s.t)}</h2>` : ''}${body}</section>`;
 }
@@ -184,7 +184,7 @@ function renderArea() {
     const d = c.closest('details.fold'); if (!d) return;
     const all = [...d.querySelectorAll(':scope > .fbody > .item > input[type=checkbox]')], n = all.filter(x => x.checked).length;
     const cnt = d.querySelector(':scope > summary .cnt'), bar = d.querySelector(':scope > summary .bar i');
-    if (cnt) cnt.textContent = n + '/' + all.length; if (bar) bar.style.width = (n / all.length * 100) + '%';
+    d.classList.toggle('full', n === all.length); if (cnt) cnt.textContent = n + '/' + all.length; if (bar) bar.style.width = (n / all.length * 100) + '%';
   });
   if (view.open) { const el = document.getElementById(view.open); if (el) el.scrollIntoView({ block: 'center' }); }
 }
@@ -277,20 +277,43 @@ function renderRead() {
 function addMonths(d, m) { const x = new Date(d); const day = x.getDate(); x.setMonth(x.getMonth() + m); if (x.getDate() !== day) x.setDate(0); return x; }
 const MONTHS = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'];
 const fmtD = d => d.toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit', year: 'numeric' });
-const durTxt = r => r.m + (r.u === 'd' ? ' ימים' : ' חודשים');
+const monTxt = n => n === 1 ? 'חודש' : n === 2 ? 'חודשיים' : n + ' חודשים';
+const dayTxt = n => n === 1 ? 'יום' : n === 2 ? 'יומיים' : n + ' ימים';
+const durTxt = r => r.u === 'd' ? dayTxt(r.m) : monTxt(r.m);
+/* months and days are summed separately: a month has no fixed number of days */
+function sumTxt(list) {
+  const m = list.reduce((a, r) => a + (r.u === 'd' ? 0 : r.m), 0), d = list.reduce((a, r) => a + (r.u === 'd' ? r.m : 0), 0);
+  return m && d ? monTxt(m) + ' ו־' + dayTxt(d) : d ? dayTxt(d) : m ? monTxt(m) : '0 חודשים';
+}
+function yearsTxt(list) {
+  const m = list.reduce((a, r) => a + (r.u === 'd' ? 0 : r.m), 0), y = Math.floor(m / 12), x = m % 12;
+  if (!y) return '';
+  return (y === 1 ? 'שנה' : y === 2 ? 'שנתיים' : y + ' שנים') + (x ? (x <= 2 ? ' ו' : ' ו־') + monTxt(x) : '');
+}
+/* start, end and text of every row, in the given order */
+function schedule(rots) {
+  let cur = track.start ? new Date(+track.start.slice(0, 4), +track.start.slice(5, 7) - 1, 1) : null;
+  const now = new Date();
+  const rows = rots.map(r => {
+    if (!cur) return { dates: durTxt(r), isNow: false };
+    const s = cur, e = r.u === 'd' ? new Date(s.getFullYear(), s.getMonth(), s.getDate() + r.m) : addMonths(s, r.m); cur = e;
+    return { dates: fmtD(s) + ' עד ' + fmtD(e) + ' · ' + durTxt(r), isNow: now >= s && now < e };
+  });
+  return { rows, end: cur };
+}
 function saveTrack() { track.example = false; store.set('track', track); }
 let addBr = false;
 function renderTrack() {
   const sy = track.start ? +track.start.slice(0, 4) : 0, sm = track.start ? +track.start.slice(5, 7) : 0;
-  let cur = track.start ? new Date(sy, sm - 1, 1) : null; const now = new Date(), Y = now.getFullYear();
+  const Y = new Date().getFullYear(), sch = schedule(track.rots), cur = sch.end, N = track.rots.length;
   const rows = track.rots.map((r, i) => {
-    let dates = durTxt(r), isNow = false;
-    if (cur) { const e = r.u === 'd' ? new Date(cur.getFullYear(), cur.getMonth(), cur.getDate() + r.m) : addMonths(cur, r.m); dates = fmtD(cur) + ' עד ' + fmtD(e) + ' · ' + durTxt(r); isNow = now >= cur && now < e; cur = e; }
+    const { dates, isNow } = sch.rows[i];
     return `<div class="item rot ${isNow ? 'now' : ''} ${r.br ? 'brk' : ''}">${r.br ? '' : `<input type="checkbox" id="rot${i}" data-i="${i}" ${r.done ? 'checked' : ''} aria-label="סימון השלמה: ${esc(r.n)}">`}
       <div class="info"><b>${esc(r.n)}</b>${r.br ? '<span class="pill">הפסקה</span>' : ''}${isNow ? '<span class="pill">עכשיו</span>' : ''}<div class="dates">${dates}</div>
-      <div class="acts"><button class="x" type="button" data-mv="${i}" data-d="-1">למעלה</button><button class="x" type="button" data-mv="${i}" data-d="1">למטה</button><button class="x" type="button" data-del="${i}">הסרה</button></div></div></div>`;
+      <div class="acts"><button class="x" type="button" data-mv="${i}" data-d="-1">למעלה</button><button class="x" type="button" data-mv="${i}" data-d="1">למטה</button><button class="x" type="button" data-del="${i}">הסרה</button></div></div>
+      <button class="grip" type="button" data-grip="${i}" aria-label="גרירה לשינוי הסדר: ${esc(r.n)}, מקום ${i + 1} מתוך ${N}. אפשר גם עם החיצים במקלדת"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14M5 12h14M5 16h14"/></svg></button></div>`;
   }).join('');
-  const rr = track.rots.filter(r => !r.br), done = rr.filter(r => r.done).length;
+  const rr = track.rots.filter(r => !r.br), br = track.rots.filter(r => r.br), dn = rr.filter(r => r.done), done = dn.length;
   const yrs = []; for (let y = Y - 10; y <= Y + 2; y++) yrs.push(y);
   app.innerHTML = `<div class="top"><button class="back" id="bk">חזרה</button><h1>תוכנית התמחות</h1></div>
   ${track.example ? '<p class="note">הרוטציות ומשכן כאן הן דוגמה. עדכנו אותן לפי התוכנית האישית שלכם.</p>' : ''}
@@ -300,7 +323,11 @@ function renderTrack() {
     <div class="bar"><i style="width:${rr.length ? done / rr.length * 100 : 0}%"></i></div>
     <p class="muted">${done} מתוך ${rr.length} רוטציות הושלמו${cur ? ' · סיום משוער: ' + fmtD(cur) : ''}</p>
     <p class="muted">התוכנית נשמרת בטלפון הזה בלבד.</p></section>
-  <section class="sec"><h2>רוטציות והפסקות</h2>${rows || '<p class="muted">עדיין אין רוטציות. הוסיפו את הראשונה למטה.</p>'}</section>
+  <section class="sec"><h2>רוטציות והפסקות</h2>${N > 1 ? '<p class="muted">אפשר לגרור כדי לשנות את הסדר. התאריכים מתעדכנים בהתאם.</p>' : ''}<div class="rots" id="rots">${rows || '<p class="muted">עדיין אין רוטציות. הוסיפו את הראשונה למטה.</p>'}</div>
+  ${N ? `<div class="panel sum"><div class="tot"><span>סה״כ התמחות</span><b>${sumTxt(rr)}</b></div>
+    ${yearsTxt(rr) && rr.every(r => r.u !== 'd') ? `<p class="muted">שהם ${yearsTxt(rr)}</p>` : ''}
+    <dl>${done ? `<div><dt>הושלמו</dt><dd>${sumTxt(dn)}</dd></div><div><dt>נותרו</dt><dd>${sumTxt(rr.filter(r => !r.done))}</dd></div>` : ''}
+    ${br.length ? `<div><dt>הפסקות (לא נכללות בסכום)</dt><dd>${sumTxt(br)}</dd></div>` : ''}</dl></div>` : ''}</section>
   <form class="panel" id="add"><h3>הוספה למסלול</h3>
     <p class="muted">רוטציה: כתבו את שמה. הפסקה: בחרו אחת מהאפשרויות, והתאריכים שאחריה יזוזו בהתאם.</p>
     <div class="chips">${['חופשת לידה 1', 'חופשת לידה 2', 'מילואים', 'אחר'].map(n => `<button class="chip" type="button" data-n="${n}">${n}</button>`).join('')}</div>
@@ -316,6 +343,7 @@ function renderTrack() {
   app.querySelectorAll('.rot input').forEach(c => c.onchange = () => { track.rots[c.dataset.i].done = c.checked; saveTrack(); renderTrack(); });
   app.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { track.rots.splice(b.dataset.del, 1); saveTrack(); renderTrack(); });
   app.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => { const i = +b.dataset.mv, j = i + +b.dataset.d; if (j < 0 || j >= track.rots.length) return; const t = track.rots[i]; track.rots[i] = track.rots[j]; track.rots[j] = t; saveTrack(); renderTrack(); });
+  setupDrag($('rots'));
   const rn = $('rn');
   app.querySelectorAll('.chip').forEach(b => b.onclick = () => {
     app.querySelectorAll('.chip').forEach(x => x.classList.remove('on')); b.classList.add('on'); addBr = true;
@@ -325,6 +353,77 @@ function renderTrack() {
     e.preventDefault(); const n = rn.value.trim(), m = +$('rm').value; if (!n || !m) return;
     const o = { n, m, done: false }; if ($('ru').value === 'd') o.u = 'd'; if (addBr) o.br = true; track.rots.push(o); saveTrack(); renderTrack();
   };
+}
+
+function moveRot(i, j) { const [r] = track.rots.splice(i, 1); track.rots.splice(j, 0, r); saveTrack(); renderTrack(); }
+/* Drag to reorder: from the handle at once, with a mouse from anywhere on the row, by touch after a short press. */
+function setupDrag(box) {
+  const els = [...box.querySelectorAll('.rot')];
+  let p = null, d = null;   // p: pressed and waiting, d: dragging
+  const begin = () => {
+    const { i, y, id } = p; clearTimeout(p.t); p = null;
+    const sc = scrollY, rc = els.map(e => { const r = e.getBoundingClientRect(); return { top: r.top + sc, h: r.height }; });
+    const gap = els.length > 1 ? rc[1].top - rc[0].top - rc[0].h : 0;
+    d = { i, to: i, id, cy: y, y0: y + sc, rc, step: rc[i].h + gap, raf: 0 };
+    box.classList.add('dragging'); els[i].classList.add('drag');
+    try { box.setPointerCapture(id); } catch (e) {}
+    if (navigator.vibrate) try { navigator.vibrate(12); } catch (e) {}
+    const tick = () => { // scroll when the finger is near the top or the bottom navigation
+      if (!d) return;
+      if (!box.isConnected) { d = null; return; }
+      const lo = 90, hi = innerHeight - 130, v = d.cy < lo ? (d.cy - lo) / 6 : d.cy > hi ? (d.cy - hi) / 6 : 0;
+      if (v) { scrollBy(0, Math.max(-14, Math.min(14, v))); place(); }
+      d.raf = requestAnimationFrame(tick);
+    };
+    d.raf = requestAnimationFrame(tick);
+  };
+  const place = () => {
+    const { i, rc, step } = d, last = rc.length - 1;
+    const dy = Math.max(rc[0].top - rc[i].top - 12, Math.min(rc[last].top + rc[last].h - rc[i].top - rc[i].h + 12, d.cy + scrollY - d.y0));
+    const top = rc[i].top + dy, bot = top + rc[i].h; let to = i;
+    for (let j = i + 1; j <= last; j++) if (bot > rc[j].top + rc[j].h / 2) to = j;
+    for (let j = i - 1; j >= 0; j--) if (top < rc[j].top + rc[j].h / 2) to = j;
+    els[i].style.transform = `translateY(${dy}px) scale(1.02)`;
+    if (to === d.to) return;
+    d.to = to;
+    els.forEach((e, j) => { if (j !== i) e.style.transform = j > i && j <= to ? `translateY(${-step}px)` : j < i && j >= to ? `translateY(${step}px)` : ''; });
+    const ord = els.map((_, j) => j); ord.splice(to, 0, ord.splice(i, 1)[0]);
+    const sc = schedule(ord.map(j => track.rots[j])).rows;
+    ord.forEach((j, k) => { els[j].querySelector('.dates').textContent = sc[k].dates; });
+  };
+  const end = ok => {
+    if (p) { clearTimeout(p.t); p = null; }
+    if (!d) return;
+    const { i, to, raf } = d; cancelAnimationFrame(raf); d = null;
+    if (ok && to !== i) moveRot(i, to); else renderTrack();
+  };
+  els.forEach((el, i) => {
+    el.addEventListener('pointerdown', e => {
+      if (d || p || !e.isPrimary || e.button) return;
+      const grip = e.target.closest('.grip');
+      if (!grip && e.target.closest('button,input')) return;
+      p = { i, id: e.pointerId, x: e.clientX, y: e.clientY, touch: e.pointerType !== 'mouse' && !grip };
+      if (p.touch) p.t = setTimeout(begin, 280);
+    });
+  });
+  box.addEventListener('pointermove', e => {
+    if (p && e.pointerId === p.id) {
+      const far = Math.hypot(e.clientX - p.x, e.clientY - p.y);
+      if (p.touch) { if (far > 10) { clearTimeout(p.t); p = null; } } else if (far > 4) begin();
+    }
+    if (d && e.pointerId === d.id) { d.cy = e.clientY; place(); }
+  });
+  box.addEventListener('pointerup', e => { if ((d || p || {}).id === e.pointerId) end(true); });
+  box.addEventListener('pointercancel', e => { if ((d || p || {}).id === e.pointerId) end(false); });
+  box.addEventListener('pointerleave', () => { if (p) end(false); });
+  box.addEventListener('touchmove', e => { if (d) e.preventDefault(); }, { passive: false });
+  box.addEventListener('contextmenu', e => { if (d || p) e.preventDefault(); });
+  box.querySelectorAll('.grip').forEach(g => g.onkeydown = e => {
+    const i = +g.dataset.grip, j = i + (e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0);
+    if (j === i) return; e.preventDefault();
+    if (j < 0 || j >= els.length) return;
+    moveRot(i, j); app.querySelector(`[data-grip="${j}"]`).focus();
+  });
 }
 
 /* ---------- chrome: nav, SOS, day/night ---------- */
