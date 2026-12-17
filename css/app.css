@@ -213,7 +213,6 @@ body.home #mode{top:26px;left:26px}
 .credit{margin:14px auto 6px;max-width:420px;text-align:center;font-size:.7rem;line-height:1.55;color:var(--muted);opacity:.75}
 .credit p{margin:0 0 4px}
 :root[data-mode="night"]{--bg:#111B28;--surface:#1A2737;--ink:#E9F1F9;--muted:#9FB2C8;--line:#2C3D53;--blue:#6DB6EE;--sky:#23415E;--sky-soft:#1D3247;--sun:#F2A84A;--sun-soft:#3F3320;--green:#8FC25E;--green-soft:#24361F;--hill:#3C5A33;--danger:#F08573;--danger-soft:#43231E;--on-strong:#10202F;--peach:#45302A;--mint:#1F3A35;--indigo:#263352;--indigo-strong:#8FA8E8;color-scheme:dark}
-:root[data-mode="night"] .banner{filter:brightness(.85)}
 :root[data-mode="night"] .sheet{background:rgba(0,0,0,.6)}
 a.item{text-decoration:none;color:inherit}
 .info{padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px}
@@ -400,3 +399,12 @@ a.item[target="_blank"] small::after{content:"";display:inline-block;width:.95em
 .fold.cl>summary{grid-template-columns:1fr auto}
 .fold.cl>summary .ft{gap:8px}
 .fold.cl.full>summary .ck{margin:0;flex:none}
+
+/* ---- night banner: same artwork at night ---- */
+:root[data-mode="night"]{--banner-ink:#F2F6FF}
+:root[data-mode="night"] .banner{filter:none;background-color:#14234B;background-image:url(../img/banner-night.svg)}
+:root[data-mode="night"] .brand span{color:#A9D3FA}
+:root[data-mode="night"] .banner h1,:root[data-mode="night"] .banner p{text-shadow:0 1px 10px rgba(12,22,52,.55)}
+:root[data-mode="night"] .cloud,:root[data-mode="night"] .cloud::before{background:#7F93C8}
+:root[data-mode="night"] .cloud{opacity:.22}
+:root[data-mode="night"] .glow{background:radial-gradient(circle,rgba(214,226,255,.34),rgba(214,226,255,0) 68%)}
