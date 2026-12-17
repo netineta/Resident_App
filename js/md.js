@@ -5,7 +5,7 @@ const bdi = (s, cls) => `<bdi dir="ltr"${cls ? ` class="${cls}"` : ''}>${s}</bdi
 // Long chains such as מלא/חלקי/חשדן may break after a slash, never inside a word.
 const txt = s => esc(s).replace(/([א-ת])\/(?=[א-ת]{3})/g, '$1/<wbr>');
 // Emails, Latin terms and number ranges are isolated so they stay in order inside Hebrew text. Runs of ___ become a blank to fill.
-const LEAF = /([\w.+-]+@[\w-]+(?:\.[\w-]+)+)|((?:\d[\d.]* )?[A-Za-z](?:[\w.+&'-]*\w)?(?:(?: \/ | & |[ \/&])(?:\d+ )?[A-Za-z](?:[\w.+&'-]*\w)?)*)|(\d[\d.]*[-–]\d[\d.]*\d|\d[\d.]*[-–]\d)|(_{3,})/g;
+const LEAF = /([\w.+-]+@[\w-]+(?:\.[\w-]+)+)|((?:\d[\d.]* )?[A-Za-z](?:[\w.+&'-]*\w)?(?:(?: \/ | & |[ \/&])(?:\d+ )?[A-Za-z](?:[\w.+&'-]*\w)?)*)|(\d(?:[\d.,]*\d)?%?[-–]\d(?:[\d.,]*\d)?%?)|(_{3,})/g;
 function leaf(t) {
   let out = '', i = 0;
   for (const m of t.matchAll(LEAF)) {
@@ -51,6 +51,14 @@ function blocks(lines) {
     const l = lines[i]; let m;
     if (!l.trim()) { i++; continue; }
     if (/^---+\s*$/.test(l)) { out += '<hr>'; i++; continue; }
+    // "#+ כותרת": a part that opens on tap, up to the next band, card or ruler line
+    if ((m = /^#\+\s+(.*)$/.exec(l))) {
+      const q = []; i++;
+      while (i < lines.length && !/^(#\+|##|#!|#)\s/.test(lines[i]) && !/^---+\s*$/.test(lines[i])) q.push(lines[i++]);
+      const [he, en] = m[1].split(/\s+\|\s+/);
+      out += `<details class="mdf"><summary><span class="bt"><span>${inline(he)}</span>${en ? `<span class="en" dir="ltr">${esc(en)}</span>` : ''}</span></summary><div class="mdfb">${blocks(q)}</div></details>`;
+      continue;
+    }
     if ((m = /^(###|##|#!|#)\s+(.*)$/.exec(l))) {
       out += m[1] === '###' ? `<h3>${inline(m[2])}</h3>` : band({ '#': '', '##': 'g', '#!': 'r' }[m[1]], m[2]);
       i++; continue;
@@ -102,4 +110,4 @@ export function parseMdFile(raw) {
   return { title: meta['כותרת'] || '', sub: meta['תת-כותרת'] || '', area: meta['תחום'] || '', sec: meta['סעיף'] ? meta['סעיף'].split('>').map(x => x.trim()) : [], md: (m ? m[2] : s).trim() };
 }
 
-export const mdPlain = t => String(t || '').replace(/\*\*|\+\+|!!|\/\//g, '').replace(/^[#>=!|\s-]+/gm, '').replace(/\|/g, ' ');
+export const mdPlain = t => String(t || '').replace(/\*\*|\+\+|!!|\/\//g, '').replace(/^[#>=!+|\s-]+/gm, '').replace(/\|/g, ' ');

@@ -158,9 +158,9 @@ function itemEd(it, path, arr) {
   if (it.k === 'p') fields = `<label class="fl">דף<select data-p="${path}.pg"><option value="read" ${it.pg === 'read' ? 'selected' : ''}>רשימת קריאה מומלצת</option></select></label>`;
   const textEd = `${inp(path + '.sub', 'תת-כותרת (לא חובה)', it.sub)}
      <label class="fl">טקסט המסמך, מוצג בעיצוב האתר${it.k === 'f' ? ' (אם ריק, מוצגים העמודים הסרוקים)' : ''}<textarea class="mdta" data-p="${path}.md" rows="${it.md ? 14 : 3}" dir="rtl">${esc(it.md || '')}</textarea></label>
-     <details class="mdhelp"><summary>איך כותבים: כותרות, הדגשות, רשימות</summary><p class="muted"><b># כותרת</b> פס תכלת · <b>## כותרת</b> פס ירוק · <b>### כותרת</b> כותרת קטנה · <b>- טקסט</b> תבליט (שני רווחים לפני המקף: תת-תבליט) · <b>1. טקסט</b> מספור · <b>**מודגש**</b> · <b>++קו תחתון++</b> · <b>!!אדום!!</b> · <b>&gt; טקסט</b> מסגרת תכלת · <b>=== כותרת</b> כרטיס הערות נפרד מתחת למסמך. שורה ריקה מפרידה בין פסקאות.</p></details>
+     <details class="mdhelp"><summary>איך כותבים: כותרות, הדגשות, רשימות</summary><p class="muted"><b># כותרת</b> פס תכלת · <b>## כותרת</b> פס ירוק · <b>### כותרת</b> כותרת קטנה · <b>#+ כותרת</b> חלק שנפתח בלחיצה · <b>- טקסט</b> תבליט (שני רווחים לפני המקף: תת-תבליט) · <b>1. טקסט</b> מספור · <b>**מודגש**</b> · <b>++קו תחתון++</b> · <b>!!אדום!!</b> · <b>&gt; טקסט</b> מסגרת תכלת · <b>=== כותרת</b> כרטיס הערות נפרד מתחת למסמך. שורה ריקה מפרידה בין פסקאות.</p></details>
      <div class="bar2"><button class="sm" type="button" data-pv="${path}">תצוגה מקדימה</button></div><div class="mdpv" data-pvbox="${path}" hidden></div>`;
-  if (it.k === 'r') fields = `<p class="muted">מזהה הדף: <span dir="ltr">${esc(it.id)}</span></p>${textEd}`;
+  if (it.k === 'r') fields = it.ref ? `<p class="muted">אותו דף כמו <span dir="ltr">${esc(it.ref)}</span>. את הטקסט עורכים שם.</p>` : `<p class="muted">מזהה הדף: <span dir="ltr">${esc(it.id)}</span></p>${textEd}`;
   if (it.k === 'f') {
     const n = (it.pages || []).length;
     fields = `${textEd}
@@ -457,25 +457,44 @@ async function importPack(files) {
     const uf = content ? null : find('update.json'), upd = uf ? JSON.parse(await uf.async('string')) : null;
     if (upd && firstRun) throw new Error('קודם מייבאים את "חבילת תוכן מלאה", ורק אחריה חבילות עדכון');
     if (dirty && (content || upd)) throw new Error('יש שינויים שלא נשמרו. שמרי אותם קודם בלשונית "תוכן"');
+    // updates.json: the same format as content/updates/updates.json, for content that must not be in the public repository
+    const pf = content ? null : find('updates.json'), pack = pf ? JSON.parse(await pf.async('string')) : null, todo = pack ? pendingUpdates(W, pack) : [];
+    if (pack && firstRun) throw new Error('קודם מייבאים את "חבילת תוכן מלאה", ורק אחריה חבילות עדכון');
+    if (pack && dirty) throw new Error('יש שינויים שלא נשמרו. שמרי אותם קודם בלשונית "תוכן"');
+    if (pack && !todo.length) return say('החבילה הזו כבר נוספה לאתר.');
     const imgs = list.filter(f => /(^|\/)docs\/[^/]+\.(jpe?g|png)$/i.test(f.name));
     const mds = [];
     for (const f of list.filter(f => /\.md$/i.test(f.name) && !/^readme\.md$/i.test(f.name.split('/').pop()))) mds.push({ key: f.name.split('/').pop().replace(/\.md$/i, ''), ...parseMdFile(await f.async('string')) });
     if (mds.length && firstRun && !content) throw new Error('קודם מייבאים את "חבילת תוכן מלאה", ורק אחריה חבילות עדכון');
     if (mds.length && dirty) throw new Error('יש שינויים שלא נשמרו. שמרי אותם קודם בלשונית "תוכן"');
-    if (!content && !imgs.length && !mds.length) throw new Error('לא נמצאו בקובץ תוכן או מסמכים');
-    const ask = mds.length && !content && !upd ? `עדכון הטקסט של ${mds.length} מסמכים${imgs.length ? ` ו-${imgs.length} עמודים סרוקים` : ''}. שאר התוכן לא ישתנה. להמשיך?` : upd ? `עדכון של ${upd.items.length} מסמכים: ${upd.items.map(x => x.t).join(', ')}. להעלות?` : content ? `בחבילה ${imgs.length} עמודי מסמכים ותוכן מלא. להעלות ולהחליף את כל התוכן?` : `בחבילה ${imgs.length} עמודי מסמכים (בלי שינוי בתוכן). להעלות?`;
+    if (!content && !imgs.length && !mds.length && !pack) throw new Error('לא נמצאו בקובץ תוכן או מסמכים');
+    const ask = pack ? `הוספה לאתר: ${todo.map(u => u.t).join(' · ')}${imgs.length ? ` (עם ${imgs.length} עמודים סרוקים)` : ''}. להמשיך?` : mds.length && !content && !upd ? `עדכון הטקסט של ${mds.length} מסמכים${imgs.length ? ` ו-${imgs.length} עמודים סרוקים` : ''}. שאר התוכן לא ישתנה. להמשיך?` : upd ? `עדכון של ${upd.items.length} מסמכים: ${upd.items.map(x => x.t).join(', ')}. להעלות?` : content ? `בחבילה ${imgs.length} עמודי מסמכים ותוכן מלא. להעלות ולהחליף את כל התוכן?` : `בחבילה ${imgs.length} עמודי מסמכים (בלי שינוי בתוכן). להעלות?`;
     if (!confirm(ask)) return say('בוטל.');
-    let n = 0;
+    let n = 0, imgErr = null;
     const queue = [...imgs];
     const worker = async () => {
       while (queue.length) {
         const f = queue.shift(), name = f.name.split('/').pop();
         const blob = await f.async('blob');
-        await M.stM.uploadBytes(M.stM.ref(M.st, 'docs/' + name), blob, { contentType: /png$/i.test(name) ? 'image/png' : 'image/jpeg' });
+        try { await M.stM.uploadBytes(M.stM.ref(M.st, 'docs/' + name), blob, { contentType: /png$/i.test(name) ? 'image/png' : 'image/jpeg' }); }
+        catch (e) { if (!pack) throw e; imgErr = imgErr || e; queue.length = 0; return; }   // an update pack still adds its text
         say(`מעלה מסמכים: ${++n} מתוך ${imgs.length}`);
       }
     };
     await Promise.all([worker(), worker(), worker(), worker()]);
+    if (pack) {
+      const prev = W, next = JSON.parse(JSON.stringify(W));
+      todo.forEach(u => applyContentUpdate(next, u));
+      if (imgErr) {
+        const names = new Set(imgs.map(f => f.name.split('/').pop()));
+        const walk = s => { (s.items || []).forEach(i => { if ((i.pages || []).some(x => names.has(x))) i.pages = []; }); (s.sub || []).forEach(walk); };
+        next.areas.forEach(a => a.secs.forEach(walk));
+      }
+      W = next; say('שומר את התוכן…');
+      try { await save(); } catch (e) { W = prev; throw e; }
+      render();
+      return say(imgErr ? `התוכן נוסף לאתר, אבל הסריקות של המסמכים המקוריים לא הועלו: ${storeErr(imgErr)}` : 'התוכן נוסף לאתר.');
+    }
     if (content) { W = content; delete W.isPublic; }
     if (text) { TX = { ...TX, ...text }; txDirty = true; }
     if (upd) applyUpdate(upd);

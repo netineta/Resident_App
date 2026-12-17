@@ -4,7 +4,7 @@
 export function stripPublic(content) {
   const c = JSON.parse(JSON.stringify(content));
   const item = it => {
-    if (it.priv || it.k === 'f') return { id: it.id, k: it.k, t: it.t, locked: true };
+    if (it.priv || it.k === 'f') return { id: it.id, k: it.k, t: it.t, locked: true, ...(it.hide ? { hide: true } : {}) };
     if (it.privTel) { delete it.tel; delete it.telTxt; delete it.privTel; }
     return it;
   };
@@ -44,19 +44,29 @@ export function applyContentUpdate(content, u) {
     const all = secsOf(a).flatMap(s => (s.items || []).map((it, i) => ({ s, it, i })));
     return all.find(x => x.it.id === id) || all.find(x => title && (x.it.t || '').trim() === title);
   };
+  const secOf = (a, o) => {
+    const s = secsOf(a).find(v => v.id === o.sec) || secsOf(a).find(v => (v.t || '').startsWith(o.secFind));
+    if (!s) throw new Error('הסעיף "' + (o.secFind || o.sec) + '" לא נמצא'); return s;
+  };
   for (const o of u.ops) {
     const a = area(o.area);
     if (o.op === 'set') {
       const x = locate(a, o.id, o.find); if (!x) throw new Error('הפריט "' + (o.find || o.id) + '" לא נמצא');
       Object.assign(x.it, o.set);
+    } else if (o.op === 'sub') {
+      // תת-סעיף בתוך סעיף קיים. אם הוא כבר קיים, לא נוצר שוב.
+      const s = secOf(a, o); s.sub = s.sub || [];
+      if (!s.sub.some(x => x.id === o.sub.id)) s.sub.push({ items: [], ...o.sub });
     } else if (o.op === 'add') {
-      const item = JSON.parse(JSON.stringify(o.item)), old = locate(a, item.id);
-      if (old) { old.s.items[old.i] = item; continue; }
+      // find: כותרת של פריט קיים להחלפה. move: פריט קיים עובר לסעיף שב-sec, ולא מוחלף במקומו.
+      const item = JSON.parse(JSON.stringify(o.item)), old = locate(a, item.id, o.find);
+      if (old && !o.move) { old.s.items[old.i] = item; continue; }
+      if (old) old.s.items.splice(old.i, 1);
       if (o.after || o.afterFind) {
         const x = locate(a, o.after, o.afterFind); if (!x) throw new Error('הפריט "' + o.afterFind + '" לא נמצא');
         x.s.items.splice(x.i + 1, 0, item);
       } else {
-        const s = secsOf(a).find(v => v.id === o.sec) || secsOf(a).find(v => (v.t || '').startsWith(o.secFind)); if (!s) throw new Error('הסעיף "' + o.secFind + '" לא נמצא');
+        const s = secOf(a, o);
         (s.items = s.items || []).push(item);
       }
     }

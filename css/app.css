@@ -336,3 +336,15 @@ body:has(#app[data-tint]) #mode{top:calc(env(safe-area-inset-top,0px) + 30px);le
 .cklink button span{color:var(--blue);text-decoration:underline;text-underline-offset:3px}
 .cklink button small{color:var(--blue);font-weight:600;flex:none}
 .cklink:has(input:checked) button span{color:var(--muted);text-decoration:line-through}
+
+/* a part of a text document that opens on tap ("#+ כותרת") */
+.mdf{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.mdf>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;min-height:48px;font-family:"Heebo","Assistant",Arial,sans-serif;font-weight:600;font-size:1.02rem;line-height:1.35}
+.mdf>summary::-webkit-details-marker{display:none}
+.mdf>summary::after{content:"+";color:var(--blue);font-weight:700;flex:none}
+.mdf[open]>summary::after{content:"–"}
+.mdf[open]>summary{background:var(--sky-soft)}
+.mdf .bt{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px}
+.mdf .en{font-size:.88rem;font-weight:500;line-height:1.3;opacity:.82}
+.mdfb{padding:14px;display:flex;flex-direction:column;gap:12px}
+.mdfb .trow>div{grid-template-columns:minmax(0,6.2em) minmax(0,1fr)}

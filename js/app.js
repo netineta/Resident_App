@@ -96,7 +96,7 @@ function search(s) {
   if (!s) { res.hidden = true; main.hidden = false; return; }
   main.hidden = true; res.hidden = false;
   const hits = [], low = s.toLowerCase();
-  eachItem((it, sec, a) => { if ((it.t + ' ' + sec.t + ' ' + (it.md ? mdPlain(it.md) : TXT[it.key] || '')).toLowerCase().includes(low)) hits.push({ a, sec, it }); });
+  eachItem((it, sec, a) => { if (!it.ref && (it.t + ' ' + sec.t + ' ' + (it.md ? mdPlain(it.md) : TXT[it.key] || '')).toLowerCase().includes(low)) hits.push({ a, sec, it }); });
   (C.books || []).forEach((c, ci) => c.b.forEach(b => { if (b.join(' ').toLowerCase().includes(low)) hits.push({ a: { id: 'read', t: 'רשימת קריאה מומלצת' }, sec: { t: c.t }, it: { t: b[0], id: ci, k: 'b' } }); }));
   res.innerHTML = hits.length ? hits.map(h => `<button class="item res" data-a="${esc(h.a.id)}" data-i="${esc(h.it.id)}" data-f="${h.it.k === 'f' && !h.it.locked ? 1 : ''}" data-r="${h.it.k === 'r' && !h.it.locked ? 1 : ''}">${esc(h.it.t)}<small>${esc(h.a.t)}${h.sec.t ? ' · ' + esc(h.sec.t) : ''}</small></button>`).join('') : '<p class="muted">לא נמצאו תוצאות. נסו מילה אחרת.</p>';
   res.querySelectorAll('button').forEach(b => b.onclick = () => b.dataset.a === 'read' ? go({ name: 'read', open: b.dataset.i }) : b.dataset.f ? go({ name: 'doc', id: b.dataset.i }) : b.dataset.r ? go({ name: 'info', id: b.dataset.i }) : go({ name: 'area', id: b.dataset.a, open: b.dataset.i }));
@@ -131,11 +131,13 @@ const BOOKSVG = '<svg class="bk" viewBox="0 0 24 24" aria-hidden="true"><path d=
 const openSecs = {};
 const lockedHtml = it => `<div class="item file locked" id="${esc(it.id)}"><span>${esc(it.t)}</span><span class="lock">${mode === 'member' ? 'עוד לא הועלה' : 'למתמחים בלבד'}</span></div>`;
 function rowHtml(it) {
+  if (it.hide) return '';   // opened only from a checklist line or from search
   if (it.locked) return lockedHtml(it);
   const id = esc(it.id);
   switch (it.k) {
     case 'p': return `<button class="item file" id="${id}" data-pg="${esc(it.pg)}"><span class="ft">${BOOKSVG}${esc(it.t)}</span><small>פתיחה</small></button>`;
-    case 'r': return `<button class="item file" id="${id}" data-info="${id}"><span>${esc(it.t)}</span><small>פתיחה</small></button>`;
+    // ref: the same page listed in another section as well
+    case 'r': return `<button class="item file" id="${id}" data-info="${esc(it.ref || it.id)}"><span>${esc(it.t)}</span><small>פתיחה</small></button>`;
     case 'l': return `<a class="item file" id="${id}" href="${esc(it.u)}" target="_blank" rel="noopener"><span>${esc(it.t)}</span><small>קישור חיצוני</small></a>`;
     case 'n': return `<div class="item info" id="${id}"><span><b>${esc(it.t)}</b><br><span class="muted">${(it.lines || []).map(esc).join('<br>')}</span></span><a class="tel" dir="ltr" href="tel:${esc(it.num)}">${esc(it.num)}</a></div>`;
     case 'c': {
@@ -230,6 +232,7 @@ function renderMd(it, pages) {
   app.classList.add('reading');
   app.innerHTML = `<div class="top"><button class="back" id="bk">חזרה</button><h1 class="small"><span>${esc(it.t)}</span>${it.sub ? `<small>${esc(it.sub)}</small>` : ''}</h1></div>
   ${mdHtml(it.md)}
+  ${it.src && /^https:/.test(it.src.u) ? `<a class="item file" href="${esc(it.src.u)}" target="_blank" rel="noopener"><span>${esc(it.src.t)}</span><small>קישור חיצוני</small></a>` : ''}
   ${pages.length ? '<button class="ghost orig" id="orig" type="button">צפייה במסמך המקורי</button>' : ''}`;
   $('bk').onclick = back;
   const o = $('orig'); if (o) o.onclick = () => go({ name: 'doc', id: view.id, orig: true });
@@ -240,7 +243,6 @@ function renderInfo() {
   const it = findItem(view.id);
   if (!it || it.locked || !it.md) { app.innerHTML = '<div class="top"><button class="back" id="bk">חזרה</button><h1 class="small">דף מידע</h1></div><p class="note">הדף עדיין לא זמין.</p>'; $('bk').onclick = back; return; }
   renderMd(it, []);
-  if (it.src && /^https:/.test(it.src.u)) app.insertAdjacentHTML('beforeend', `<a class="item file" href="${esc(it.src.u)}" target="_blank" rel="noopener"><span>${esc(it.src.t)}</span><small>קישור חיצוני</small></a>`);
 }
 
 function renderEmerg() {
