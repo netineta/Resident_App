@@ -37,6 +37,19 @@ export const KINDS = {
 // עדכוני תוכן שמגיעים עם האתר (content/updates/updates.json).
 // כל עדכון מוחל פעם אחת בלבד, ונרשם ב-content.applied. פריטים נמצאים לפי מזהה, ואם הוא השתנה לפי הכותרת.
 export const pendingUpdates = (content, list) => (list || []).filter(u => !(content.applied || []).includes(u.id));
+// הופך שורות ועמודות בכל טבלה של שתי עמודות, לפי מה שכתוב בה עכשיו, כך שהיא מוצגת ככרטיס אחד. טבלה שכבר הפוכה לא משתנה.
+export function flipTables(md) {
+  const isRow = l => /^\s*\|/.test(l), out = [], lines = String(md).replace(/\r/g, '').split('\n');
+  for (let i = 0; i < lines.length;) {
+    if (!isRow(lines[i])) { out.push(lines[i++]); continue; }
+    const t = []; while (i < lines.length && isRow(lines[i])) t.push(lines[i++]);
+    const rows = t.map(l => l.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim())).filter(x => !x.every(c => /^:?-+:?$/.test(c)));
+    if (rows.length < 3 || Math.max(...rows.map(x => x.length)) !== 2) { out.push(...t); continue; }
+    const line = cells => '| ' + cells.join(' | ') + ' |';
+    out.push(line(rows.map(x => x[0])), line(rows.map(() => '---')), line(rows.map(x => x[1] || '')));
+  }
+  return out.join('\n');
+}
 export function applyContentUpdate(content, u) {
   const area = id => { const a = content.areas.find(x => x.id === id); if (!a) throw new Error('התחום ' + id + ' לא נמצא'); return a; };
   const secsOf = a => { const r = [], w = s => { r.push(s); (s.sub || []).forEach(w); }; a.secs.forEach(w); return r; };
@@ -74,7 +87,8 @@ export function applyContentUpdate(content, u) {
       // החלפת קטעים בתוך הטקסט של דף קיים, בלי לגעת בשאר הטקסט. קטע שכבר הוחלף לא מוחלף שוב.
       const x = locate(a, o.id, o.find); if (!x) throw new Error('הפריט "' + (o.find || o.id) + '" לא נמצא');
       let md = x.it.md || '';
-      for (const [from, to] of o.replace) {
+      if (o.flipTables) md = flipTables(md);
+      for (const [from, to] of o.replace || []) {
         if (md.includes(to)) continue;
         if (!md.includes(from)) throw new Error('הטקסט של "' + x.it.t + '" שונה, והקטע להחלפה לא נמצא');
         md = md.split(from).join(to);
@@ -99,7 +113,7 @@ export function applyContentUpdate(content, u) {
         const s = secOf(a, o);
         (s.items = s.items || []).push(item);
       }
-    }
+    } else throw new Error('האתר עוד לא התעדכן לגרסה האחרונה. נסי שוב בעוד כמה דקות');
   }
   content.applied = [...(content.applied || []), u.id];
   return content;
