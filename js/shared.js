@@ -94,6 +94,9 @@ export function applyContentUpdate(content, u) {
         md = md.split(from).join(to);
       }
       x.it.md = md;
+    } else if (o.op === 'area') {
+      // שינוי שם התחום (או התיאור והצבע שלו). התוכן שבתוכו לא משתנה.
+      Object.assign(a, o.set);
     } else if (o.op === 'sec') {
       // סעיף חדש בסוף התחום. אם הוא כבר קיים, לא נוצר שוב.
       if (!a.secs.some(x => x.id === o.add.id)) a.secs.push({ items: [], ...JSON.parse(JSON.stringify(o.add)) });
