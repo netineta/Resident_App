@@ -76,6 +76,11 @@ function renderHome() {
    <section class="panel" id="dq"></section>
    <section class="road" aria-label="מסלול ההתמחות"><div class="stops">${C.stages.map((n, i) => `<button class="stop ${stages[i] ? 'done' : ''}" type="button" data-st="${i}" aria-pressed="${!!stages[i]}"><i class="dot"></i>${esc(n)}</button>`).join('')}</div></section>
    <div class="acct" id="acct"></div>
+   <footer class="credit">
+    <p>פיתוח ותוכן: ד״ר נטע לוטם סבתי</p>
+    <p>המידע באפליקציה נועד ללמידה ולהכנה, ואינו מחליף שיקול דעת קליני, את הנהלים הרשמיים או התייעצות עם רופא בכיר. האפליקציה אינה אפליקציה רשמית של משרד הבריאות.</p>
+    <p>© 2026 ד״ר נטע לוטם סבתי. כל הזכויות שמורות.</p>
+   </footer>
   </div>`;
   app.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go({ name: 'area', id: b.dataset.go }));
   app.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { const i = b.dataset.st; stages[i] = !stages[i]; store.set('stages', stages); b.classList.toggle('done', stages[i]); b.setAttribute('aria-pressed', stages[i]); });
