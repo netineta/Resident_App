@@ -116,7 +116,8 @@
        "id": "i-i",
        "k": "f",
        "t": "מפת כפר שאול",
-       "locked": true
+       "locked": true,
+       "ic": "map"
       },
       {
        "id": "i-j",
@@ -274,7 +275,8 @@
      "t": "ECT",
      "h": "שירותי טיפול נוספים",
      "fold": true,
-     "items": []
+     "items": [],
+     "ic": "zap"
     },
     {
      "id": "s-10",
@@ -287,7 +289,8 @@
        "t": "טופס פנייה לשירות דיאלוג פתוח",
        "locked": true
       }
-     ]
+     ],
+     "ic": "users"
     },
     {
      "id": "s-11",
@@ -298,7 +301,8 @@
        "id": "i-12",
        "k": "l",
        "t": "תחקור - כמעט ואירוע",
-       "locked": true
+       "locked": true,
+       "ic": "stop"
       }
      ]
     }
@@ -653,9 +657,40 @@
      ]
     },
     {
+     "id": "s-medcat",
+     "t": "",
+     "items": [
+      {
+       "id": "i-medcat",
+       "k": "l",
+       "t": "מערכת להשוואת טיפול בתרופות פסיכיאטריות",
+       "u": "https://medcat.duckdns.org/"
+      },
+      {
+       "id": "i-zone",
+       "k": "l",
+       "t": "מערכת לאיתור אזורי אשפוז פסיכיאטרי",
+       "u": "https://psychiatryzone.netlify.app/"
+      }
+     ],
+     "h": "כלים ולינקים"
+    },
+    {
+     "id": "s-29",
+     "t": "",
+     "items": [
+      {
+       "id": "i-2a",
+       "k": "l",
+       "t": "תחקור - כמעט ואירוע",
+       "locked": true,
+       "ic": "stop"
+      }
+     ]
+    },
+    {
      "id": "s-26",
-     "t": "תרגום",
-     "h": "כלים ולינקים",
+     "t": "עזרים לתרגום",
      "fold": true,
      "items": [
       {
@@ -673,36 +708,6 @@
        "k": "l",
        "t": "תרגום לשפת הסימנים",
        "u": "https://www.gov.il/he/service/remote-sign-language-interpretation"
-      }
-     ]
-    },
-    {
-     "id": "s-medcat",
-     "t": "",
-     "items": [
-      {
-       "id": "i-medcat",
-       "k": "l",
-       "t": "מערכת להשוואת טיפול בתרופות פסיכיאטריות",
-       "u": "https://medcat.duckdns.org/"
-      },
-      {
-       "id": "i-zone",
-       "k": "l",
-       "t": "מערכת לאיתור אזורי אשפוז פסיכיאטרי",
-       "u": "https://psychiatryzone.netlify.app/"
-      }
-     ]
-    },
-    {
-     "id": "s-29",
-     "t": "",
-     "items": [
-      {
-       "id": "i-2a",
-       "k": "l",
-       "t": "תחקור - כמעט ואירוע",
-       "locked": true
       }
      ]
     }
@@ -1564,6 +1569,7 @@
   "2026-12-17-call-watch",
   "2026-12-17-debrief",
   "2026-12-17-clinics-tables",
-  "2026-12-17-links-title"
+  "2026-12-17-links-title",
+  "2026-12-18-icons"
  ]
 }

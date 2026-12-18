@@ -30,6 +30,15 @@ if (!track.v) {
   track.v = 2; if (store.get('track', null)) store.set('track', track);
 }
 let view = { name: 'home' }, stack = [];
+/* ---------- icons (Lucide, ISC licence): colour says which station, the icon says what the line is ---------- */
+const svg = (p, c) => `<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+// one icon per area, by area id; an area without one simply shows none
+const AREA_ICON = {"onb": "<path d=\"M2 21a8 8 0 0 1 13.292-6\" /> <circle cx=\"10\" cy=\"8\" r=\"5\" /> <path d=\"M19 16v6\" /> <path d=\"M22 19h-6\" />", "wards": "<rect width=\"8\" height=\"4\" x=\"8\" y=\"2\" rx=\"1\" ry=\"1\" /> <path d=\"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2\" /> <path d=\"M12 11h4\" /> <path d=\"M12 16h4\" /> <path d=\"M8 11h.01\" /> <path d=\"M8 16h.01\" />", "call": "<path d=\"M12 7v4\" /> <path d=\"M14 21v-3a2 2 0 0 0-4 0v3\" /> <path d=\"M14 9h-4\" /> <path d=\"M18 11h2a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h2\" /> <path d=\"M18 21V5a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16\" />", "er": "<path d=\"M7 18v-6a5 5 0 1 1 10 0v6\" /> <path d=\"M5 21a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2z\" /> <path d=\"M21 12h1\" /> <path d=\"M18.5 4.5 18 5\" /> <path d=\"M2 12h1\" /> <path d=\"M12 2v1\" /> <path d=\"m4.929 4.929.707.707\" /> <path d=\"M12 12v6\" />", "stations": "<path d=\"M12 13v8\" /> <path d=\"M12 3v3\" /> <path d=\"M18.172 6a2 2 0 0 1 1.414.586l2.06 2.06a1.207 1.207 0 0 1 0 1.708l-2.06 2.06a2 2 0 0 1-1.414.586H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z\" />", "links": "<path d=\"M16 12v4\" /> <path d=\"M16 6V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2\" /> <path d=\"M17 6a2 2 0 0 1 1.414.586l3 3A2 2 0 0 1 22 11v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 .586-1.414l3-3A2 2 0 0 1 7 6z\" /> <path d=\"M2 14h20\" /> <path d=\"M8 12v4\" />"};
+// the kind of a line (f document, r official procedure, l link, c checklist, s soon), or a name set in the content as ic
+const ICON = {"f": "<path d=\"M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z\" /> <path d=\"M14 2v5a1 1 0 0 0 1 1h5\" /> <path d=\"M10 9H8\" /> <path d=\"M16 13H8\" /> <path d=\"M16 17H8\" />", "r": "<path d=\"M15 12h-5\" /> <path d=\"M15 8h-5\" /> <path d=\"M19 17V5a2 2 0 0 0-2-2H4\" /> <path d=\"M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3\" />", "l": "<path d=\"m11 6 1.5-1.5a5 5 0 0 1 8.415 3.51A5 5 0 0 1 19.5 11.5L18 13\" /> <path d=\"m13 18-1.5 1.5a5 5 0 0 1-8.415-3.51A5 5 0 0 1 4.5 12.5L6 11\" /> <path d=\"m9 15 6-6\" />", "c": "<rect width=\"8\" height=\"4\" x=\"8\" y=\"2\" rx=\"1\" ry=\"1\" /> <path d=\"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2\" /> <path d=\"m9 14 2 2 4-4\" />", "s": "<path d=\"M5 22h14\" /> <path d=\"M5 2h14\" /> <path d=\"M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22\" /> <path d=\"M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2\" />", "map": "<path d=\"M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z\" /> <path d=\"M15 5.764v15\" /> <path d=\"M9 3.236v15\" />", "zap": "<path d=\"M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z\" />", "users": "<path d=\"M12.925 3.047a9 9 0 0 1 7.616 6.11\" /> <path d=\"M13 22a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2\" /> <path d=\"M3 12a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2\" /> <path d=\"M3.889 15.9a9 9 0 0 0 5.247 4.632\" /> <circle cx=\"17\" cy=\"14\" r=\"2\" /> <circle cx=\"7\" cy=\"4\" r=\"2\" />", "stop": "<path d=\"M12 16h.01\" /> <path d=\"M12 8v4\" /> <path d=\"M15.312 2a2 2 0 0 1 1.414.586l4.688 4.688A2 2 0 0 1 22 8.688v6.624a2 2 0 0 1-.586 1.414l-4.688 4.688a2 2 0 0 1-1.414.586H8.688a2 2 0 0 1-1.414-.586l-4.688-4.688A2 2 0 0 1 2 15.312V8.688a2 2 0 0 1 .586-1.414l4.688-4.688A2 2 0 0 1 8.688 2z\" />"};
+const areaChip = id => AREA_ICON[id] ? `<span class="chipi ${id === 'stations' ? 'flip' : ''}">${svg(AREA_ICON[id], 'si')}</span>` : '';
+const ti = k => svg(ICON[k] || ICON.f, 'ti');
+const CHEV = '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
 const app = document.getElementById('app');
 const $ = id => document.getElementById(id);
 
@@ -53,6 +62,7 @@ function eachItem(cb) {
   C.areas.forEach(a => a.secs.forEach(s => walk(a, s)));
 }
 function areaOf(id) { let r; eachItem((it, s, a) => { if (!r && (it.id === id || it.key === id)) r = a; }); return r; }
+function areaHas(a, id) { let r = false; const w = s => { (s.items || []).forEach(it => { if (it.id === id || it.key === id || it.ref === id) r = true; }); (s.sub || []).forEach(w); }; a.secs.forEach(w); return r; }
 function findItem(id) { let r; eachItem(it => { if (!r && (it.id === id || it.key === id)) r = it; }); return r; }
 
 /* ---------- render ---------- */
@@ -80,7 +90,7 @@ function renderHome() {
   <input class="search" id="q" type="search" placeholder="חיפוש נוהל, פורמט או מסמך" aria-label="חיפוש">
   <div id="results" class="sec" hidden></div>
   <div id="main" style="display:flex;flex-direction:column;gap:20px">
-   <div class="grid">${C.areas.map(a => `<button class="card t-${esc(a.tint)}" data-go="${esc(a.id)}"><b>${esc(a.t)}</b></button>`).join('')}</div>
+   <div class="grid">${C.areas.map(a => `<button class="card t-${esc(a.tint)}" data-go="${esc(a.id)}">${areaChip(a.id)}<b>${esc(a.t)}</b></button>`).join('')}</div>
    <section class="panel" id="dq"></section>
    <section class="road" aria-label="מסלול ההתמחות"><div class="stops">${C.stages.map((n, i) => `<button class="stop ${stages[i] ? 'done' : ''}" type="button" data-st="${i}" aria-pressed="${!!stages[i]}"><i class="dot"></i>${esc(n)}</button>`).join('')}</div></section>
    <div class="acct" id="acct"></div>
@@ -141,10 +151,8 @@ function renderDQ() {
 
 /* ---------- areas ---------- */
 const BOOKSVG = '<svg class="bk" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2z"/><path d="M12 6v14"/></svg>';
-// a list with ticks (right to left): marks every checklist
-const LISTSVG = '<svg class="bk" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 5.5l-2.5 2.5L17 6.5M21 11.5L18.5 14 17 12.5M21 17.5L18.5 20 17 18.5M13 7H3M13 13H3M13 19H3"/></svg>';
 const openSecs = {};
-const lockedHtml = it => `<div class="item file locked" id="${esc(it.id)}"><span>${esc(it.t)}</span><span class="lock">${mode === 'member' ? 'עוד לא הועלה' : 'למתמחים בלבד'}</span></div>`;
+const lockedHtml = it => `<div class="item file locked" id="${esc(it.id)}">${ti(it.ic || (it.k === "l" ? "l" : it.k === "r" ? "r" : "f"))}<span>${esc(it.t)}</span><span class="lock">${mode === 'member' ? 'עוד לא הועלה' : 'למתמחים בלבד'}</span></div>`;
 // a link listed in another area as well (ref): always takes the address from the original item
 function linkOf(it) {
   let o = findItem(it.ref);
@@ -159,21 +167,21 @@ function rowHtml(it) {
   switch (it.k) {
     case 'p': return `<button class="item file" id="${id}" data-pg="${esc(it.pg)}"><span class="ft">${BOOKSVG}${esc(it.t)}</span><small>פתיחה</small></button>`;
     // ref: the same page listed in another section as well
-    case 'r': return `<button class="item file" id="${id}" data-info="${esc(it.ref || it.id)}"><span>${esc(it.t)}</span><small>פתיחה</small></button>`;
-    case 'l': return `<a class="item file" id="${id}" href="${esc(it.u)}" target="_blank" rel="noopener"><span>${esc(it.t)}</span><small>קישור חיצוני</small></a>`;
+    case 'r': return `<button class="item file" id="${id}" data-info="${esc(it.ref || it.id)}">${ti(it.ic || "r")}<span>${esc(it.t)}</span><small>פתיחה</small>${CHEV}</button>`;
+    case 'l': return `<a class="item file" id="${id}" href="${esc(it.u)}" target="_blank" rel="noopener">${ti(it.ic || "l")}<span>${esc(it.t)}</span><small>קישור חיצוני</small></a>`;
     case 'n': return `<div class="item info" id="${id}"><span><b>${esc(it.t)}</b><br><span class="muted">${(it.lines || []).map(esc).join('<br>')}</span></span><a class="tel" dir="ltr" href="tel:${esc(it.num)}">${esc(it.num)}</a></div>`;
     case 'c': {
       const docBtn = it.doc && mode === 'member' ? `<button class="x" type="button" data-doc="${esc(it.doc)}">פתיחת המסמך</button>` : '';
       // a checklist line that leads to a page: the text opens the page, the box only marks it done
       const to = it.to && findItem(it.to);
-      if (to && !to.locked) return `<div class="item cklink"><input type="checkbox" id="${id}" ${checks[it.id] ? 'checked' : ''} aria-label="סימון כבוצע: ${esc(it.t)}"><button type="button" ${to.k === 'r' ? 'data-info' : 'data-doc'}="${esc(to.id)}"><span>${esc(it.t)}</span><small>פתיחה</small></button></div>`;
+      if (to && !to.locked) return `<div class="item cklink"><input type="checkbox" id="${id}" ${checks[it.id] ? 'checked' : ''} aria-label="סימון כבוצע: ${esc(it.t)}"><button type="button" ${to.k === 'r' ? 'data-info' : 'data-doc'}="${esc(to.id)}"><span>${esc(it.t)}</span><small>פתיחה</small>${CHEV}</button></div>`;
       return `<label class="item"><input type="checkbox" id="${id}" ${checks[it.id] ? 'checked' : ''}><span style="flex:1">${esc(it.t)}${it.tel ? `<br><a class="tel sm" dir="ltr" href="tel:${esc(it.tel)}">${esc(it.telTxt || it.tel)}</a>` : ''}</span>${docBtn}</label>`;
     }
     case 'f': {
       const n = (it.pages || []).length;
-      return `<button class="item file" id="${id}" data-doc="${id}"><span>${esc(it.t)}</span><small>${!it.md && it.key !== 'emerg' && n > 1 ? n + ' עמודים' : 'פתיחה'}</small></button>`;
+      return `<button class="item file" id="${id}" data-doc="${id}">${ti(it.ic || "f")}<span>${esc(it.t)}</span><small>${!it.md && it.key !== 'emerg' && n > 1 ? n + ' עמודים' : 'פתיחה'}</small>${CHEV}</button>`;
     }
-    default: return `<div class="item soon" id="${id}"><span>${esc(it.t)}</span><span class="pill">בקרוב</span></div>`;
+    default: return `<div class="item soon" id="${id}">${ti(it.ic || "s")}<span>${esc(it.t)}</span><span class="pill">בקרוב</span></div>`;
   }
 }
 function secHtml(s, key, nested) {
@@ -182,7 +190,7 @@ function secHtml(s, key, nested) {
   const head = s.h ? `<h2>${esc(s.h)}</h2>` : '';
   if (cs.length || s.fold || nested) {
     const n = cs.filter(i => checks[i.id]).length, hasOpen = (s.items || []).some(i => i.id === view.open);
-    return `${head}<details class="fold ${cs.length ? 'cl' : ''} ${cs.length && n === cs.length ? 'full' : ''}" data-k="${key}" ${openSecs[key] || hasOpen ? 'open' : ''}><summary><span class="ft">${cs.length ? `${LISTSVG}<span>${esc(s.t)}</span><i class="ck" role="img" aria-label="הרשימה הושלמה"></i>` : esc(s.t)}</span><span class="cnt muted">${cs.length ? n + '/' + cs.length : ''}</span>${cs.length ? `<span class="bar"><i style="width:${n / cs.length * 100}%"></i></span><span class="opn"><span class="o1">לפתיחת הרשימה המלאה</span><span class="o2">לסגירת הרשימה</span></span>` : ''}</summary><div class="sec fbody">${body}</div></details>`;
+    return `${head}<details class="fold ${cs.length ? 'cl' : ''} ${cs.length && n === cs.length ? 'full' : ''}" data-k="${key}" ${openSecs[key] || hasOpen ? 'open' : ''}><summary><span class="ft">${cs.length ? `${ti("c")}<span>${esc(s.t)}</span><i class="ck" role="img" aria-label="הרשימה הושלמה"></i>` : (s.ic ? ti(s.ic) : '') + esc(s.t)}</span><span class="cnt muted">${cs.length ? n + '/' + cs.length : ''}</span>${cs.length ? `<span class="bar"><i style="width:${n / cs.length * 100}%"></i></span><span class="opn"><span class="o1">לפתיחת הרשימה המלאה</span><span class="o2">לסגירת הרשימה</span></span>` : ''}</summary><div class="sec fbody">${body}</div></details>`;
   }
   return `${head}<section class="sec">${s.t ? `<h2>${esc(s.t)}</h2>` : ''}${body}</section>`;
 }
@@ -190,7 +198,7 @@ function renderArea() {
   const a = C.areas.find(x => x.id === view.id);
   if (!a) return renderHome();
   app.dataset.tint = a.tint;
-  app.innerHTML = `<div class="top"><button class="back" id="bk">חזרה</button><h1>${esc(a.t)}</h1></div>${mode === 'guest' ? '<p class="note">במצב הדגמה המסמכים נעולים. כניסה עם חשבון מאושר פותחת אותם.</p>' : C.isPublic ? '<p class="note">התוכן המלא עוד לא הועלה למסד הנתונים, ולכן המסמכים עדיין נעולים.</p>' : ''}${a.secs.map((s, si) => secHtml(s, a.id + si)).join('')}`;
+  app.innerHTML = `<div class="top"><button class="back" id="bk">חזרה</button>${areaChip(a.id)}<h1>${esc(a.t)}</h1></div>${mode === 'guest' ? '<p class="note">במצב הדגמה המסמכים נעולים. כניסה עם חשבון מאושר פותחת אותם.</p>' : C.isPublic ? '<p class="note">התוכן המלא עוד לא הועלה למסד הנתונים, ולכן המסמכים עדיין נעולים.</p>' : ''}${a.secs.map((s, si) => secHtml(s, a.id + si)).join('')}`;
   $('bk').onclick = back;
   app.querySelectorAll('[data-doc]').forEach(b => b.onclick = e => { e.preventDefault(); go({ name: 'doc', id: b.dataset.doc }); });
   app.querySelectorAll('[data-info]').forEach(b => b.onclick = () => go({ name: 'info', id: b.dataset.info }));
@@ -250,9 +258,10 @@ function renderDoc() {
 }
 
 function renderMd(it, pages) {
-  const a = areaOf(view.id); if (a) app.dataset.tint = a.tint;
+  // a page listed in two areas takes the colour of the area it was opened from
+  const from = [...stack].reverse().find(v => v.name === 'area'), a = (from && C.areas.find(x => x.id === from.id && areaHas(x, view.id))) || areaOf(view.id); if (a) app.dataset.tint = a.tint;
   app.classList.add('reading');
-  app.innerHTML = `<div class="top"><button class="back" id="bk">חזרה</button><h1 class="small"><span>${esc(it.t)}</span>${it.sub ? `<small>${esc(it.sub)}</small>` : ''}</h1></div>
+  app.innerHTML = `<div class="top"><button class="back" id="bk">חזרה</button>${a ? areaChip(a.id) : ''}<h1 class="small">${a ? `<em class="crumb">${esc(a.t)}</em>` : ''}<span>${esc(it.t)}</span>${it.sub ? `<small>${esc(it.sub)}</small>` : ''}</h1></div>
   ${mdHtml(it.md)}
   ${it.src && /^https:/.test(it.src.u) ? `<a class="item file" href="${esc(it.src.u)}" target="_blank" rel="noopener"><span>${esc(it.src.t)}</span><small>קישור חיצוני</small></a>` : ''}
   ${pages.length ? '<button class="ghost orig" id="orig" type="button">צפייה במסמך המקורי</button>' : ''}`;

@@ -61,6 +61,12 @@ export function applyContentUpdate(content, u) {
     const s = secsOf(a).find(v => v.id === o.sec) || secsOf(a).find(v => (v.t || '').startsWith(o.secFind));
     if (!s) throw new Error('הסעיף "' + (o.secFind || o.sec) + '" לא נמצא'); return s;
   };
+  // סעיף לפי מזהה (sec), לפי תחילת הכותרת (find, לא ריקה), או לפי כותרת של פריט שנמצא בו (item).
+  const pickSec = (a, o, quiet) => {
+    const all = secsOf(a), s = (o.sec && all.find(v => v.id === o.sec)) || (o.find && all.find(v => (v.t || '').trim().startsWith(o.find)))
+      || (o.secFind && all.find(v => (v.t || '').trim().startsWith(o.secFind))) || (o.item && all.find(v => (v.items || []).some(i => (i.t || '').trim() === o.item)));
+    if (!s && !quiet) throw new Error('הסעיף "' + (o.find || o.secFind || o.item || o.sec) + '" לא נמצא'); return s;
+  };
   for (const o of u.ops) {
     if (o.op === 'emerg') {
       // dropContacts: הסרת שורות מרשימת אנשי הקשר שבראש התמצית, לפי השם.
@@ -116,6 +122,22 @@ export function applyContentUpdate(content, u) {
         const s = secOf(a, o);
         (s.items = s.items || []).push(item);
       }
+    } else if (o.op === 'secset') {
+      // שינוי שדות של סעיף קיים (כותרת, כותרת עליונה h, אייקון ic). unset: שדות שמוסרים מהסעיף.
+      const s = pickSec(a, o); Object.assign(s, o.set || {}); (o.unset || []).forEach(k => delete s[k]);
+    } else if (o.op === 'order') {
+      // סדר חדש לסעיפים של התחום. סעיף שלא נמצא מדולג, וסעיפים שלא נזכרו נשארים אחריהם, בסדר הקודם.
+      const picked = [];
+      for (const sel of o.order) { let s = null; try { s = pickSec(a, sel, true); } catch (e) {} if (s && !picked.includes(s)) picked.push(s); }
+      a.secs = [...picked, ...a.secs.filter(s => !picked.includes(s))];
+    } else if (o.op === 'append') {
+      // טקסט שמתווסף לסוף של דף קיים (לפי מזהה, או לפי הכותרת גם אם היא כתובה מעט אחרת). אם הדף לא נמצא, נוצר הדף שב-else.
+      const key = t => String(t || '').replace(/[^א-תa-z0-9]/gi, '');
+      const all = secsOf(a).flatMap(s => (s.items || []).map(it => it));
+      const it = all.find(x => o.id && x.id === o.id) || all.find(x => key(x.t) === key(o.find)) || all.find(x => key(o.find) && key(x.t).includes(key(o.find)));
+      if (it) { if (!(it.md || '').includes(o.md.trim())) it.md = (it.md ? it.md.replace(/\s+$/, '') + '\n\n' : '') + o.md.trim(); delete it.locked; }
+      else if (o.else) { const s = pickSec(a, o.else); if (!(s.items || []).some(x => x.id === o.else.item.id)) (s.items = s.items || []).push(JSON.parse(JSON.stringify(o.else.item))); }
+      else throw new Error('הדף "' + o.find + '" לא נמצא');
     } else throw new Error('האתר עוד לא התעדכן לגרסה האחרונה. נסי שוב בעוד כמה דקות');
   }
   content.applied = [...(content.applied || []), u.id];
