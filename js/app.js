@@ -272,8 +272,8 @@ function renderMd(it, pages) {
   const from = [...stack].reverse().find(v => v.name === 'area'), a = (from && C.areas.find(x => x.id === from.id && areaHas(x, view.id))) || areaOf(view.id); if (a) app.dataset.tint = a.tint;
   app.classList.add('reading');
   app.innerHTML = `<div class="top"><button class="back" id="bk">חזרה</button>${a ? areaChip(a.id) : ''}<h1 class="small">${a ? `<em class="crumb">${esc(a.t)}</em>` : ''}<span>${esc(it.t)}</span>${it.sub ? `<small>${esc(it.sub)}</small>` : ''}</h1></div>
+  ${it.src && /^https:/.test(it.src.u) ? `<a class="item file offsrc" href="${esc(it.src.u)}" target="_blank" rel="noopener">${ti('r')}<span><em>חוזר רשמי</em>${esc(it.src.t)}</span><small>קישור חיצוני</small></a>` : ''}
   ${mdHtml(it.md, { grid: it.tv === 'grid' })}
-  ${it.src && /^https:/.test(it.src.u) ? `<a class="item file" href="${esc(it.src.u)}" target="_blank" rel="noopener"><span>${esc(it.src.t)}</span><small>קישור חיצוני</small></a>` : ''}
   ${pages.length ? '<button class="ghost orig" id="orig" type="button">צפייה במסמך המקורי</button>' : ''}
   <button class="ghost orig backbot" id="bk2" type="button">חזרה ל${a ? esc(a.t) : 'תפריט'}</button>`;
   $('bk').onclick = back; $('bk2').onclick = back;

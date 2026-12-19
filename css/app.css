@@ -481,3 +481,8 @@ button.item.file>small,.cklink small{display:none}
 :root[data-mode="night"] .fold[data-tn=slate]{--wc:#9AAED0} :root[data-mode="night"] .fold[data-tn=blue]{--wc:#74B9EE} :root[data-mode="night"] .fold[data-tn=plum]{--wc:#BFA3D6} :root[data-mode="night"] .fold[data-tn=teal]{--wc:#7CC5BA} :root[data-mode="night"] .fold[data-tn=ochre]{--wc:#E0B56A}
 .fold[data-tn]{border-inline-start:3px solid var(--wc)}
 .fold[data-tn]>summary .ti{color:var(--wc)}
+
+/* the official source of a summarised procedure, at the top of its page */
+#app .item.offsrc{background:color-mix(in srgb,var(--sb,#eef5fb) 70%,var(--surface));border-color:color-mix(in srgb,var(--st,var(--blue)) 28%,var(--line))}
+#app .item.offsrc>span{display:flex;flex-direction:column;gap:2px;font-weight:600}
+#app .item.offsrc em{font-style:normal;font-weight:400;font-size:.85rem;color:var(--muted)}
