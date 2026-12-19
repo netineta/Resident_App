@@ -74,9 +74,10 @@ function blocks(lines) {
       continue;
     }
     // "@ files/x.pdf | כותרת": buttons that share the PDF (to email, WhatsApp...) or open it for printing
-    if ((m = /^@\s+(files\/[\w.-]+\.pdf)(?:\s+\|\s+(.*))?$/.exec(l))) {
+    // A third part, "| files/x.docx", adds a Word copy to download and edit.
+    if ((m = /^@\s+(files\/[\w.-]+\.pdf)(?:\s+\|\s+([^|]*?))?(?:\s+\|\s+(files\/[\w.-]+\.docx))?\s*$/.exec(l))) {
       const t = (m[2] || '').trim();
-      out += `<div class="share-row"><button class="share" type="button" data-f="${esc(m[1])}" data-t="${esc(t)}">שליחה / שיתוף</button><a class="share-open" href="${esc(m[1])}" target="_blank" rel="noopener">פתיחה להדפסה</a></div>`;
+      out += `<div class="share-row"><button class="share" type="button" data-f="${esc(m[1])}" data-t="${esc(t)}">שליחה / שיתוף</button><a class="share-open" href="${esc(m[1])}" target="_blank" rel="noopener">פתיחה להדפסה</a>${m[3] ? `<a class="share-open" href="${esc(m[3])}" download="${esc((t || 'טמפלייט') + '.docx')}">עריכה ב-Word</a>` : ''}</div>`;
       i++; continue;
     }
     if (/^>/.test(l)) {

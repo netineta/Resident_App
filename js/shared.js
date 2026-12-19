@@ -122,6 +122,37 @@ export function applyContentUpdate(content, u) {
         const s = secOf(a, o);
         (s.items = s.items || []).push(item);
       }
+    } else if (o.op === 'layout') {
+      // A new inner order for one section (find / sec). Items are found anywhere inside it by id, or by words in the title
+      // (match: [["word", "word"], ...], letters only), and moved into the new sub-sections. A missing item is created from
+      // "new", or skipped. Sub-sections that still hold items stay after the new ones; loose items go to the last of them.
+      const root = pickSec(a, o), key = t => String(t || '').replace(/[^א-תa-z0-9]/gi, '');
+      const pool = [], walk = s => { (s.items || []).forEach(it => pool.push({ s, it })); (s.sub || []).forEach(walk); }; walk(root);
+      const hit = (it, m) => (m || []).some(ws => ws.every(w => key(it.t).includes(key(w))));
+      const take = x => { x.s.items.splice(x.s.items.indexOf(x.it), 1); return x.it; };
+      const build = n => {
+        if (n.many) {
+          const got = pool.filter(x => x.s.items.includes(x.it) && hit(x.it, n.many)).map(take).map(it => ({ it }));
+          return got.length || !n.new ? got : [{ it: JSON.parse(JSON.stringify(n.new)) }];
+        }
+        if (n.sec) {
+          const sec = { ...JSON.parse(JSON.stringify(n.sec)), items: [], sub: [] };
+          for (const k of n.kids || []) for (const r of [].concat(build(k))) { if (r.it) sec.items.push(r.it); else if (r.sec) sec.sub.push(r.sec); }
+          if (!sec.sub.length) delete sec.sub;
+          return { sec };
+        }
+        const x = pool.find(y => y.s.items.includes(y.it) && n.id && y.it.id === n.id) || pool.find(y => y.s.items.includes(y.it) && hit(y.it, n.match));
+        const it = x ? take(x) : n.new ? JSON.parse(JSON.stringify(n.new)) : null;
+        if (it && n.set) Object.assign(it, n.set);
+        return it ? { it } : [];
+      };
+      const made = o.layout.map(build).flat().map(r => r.sec).filter(Boolean), ids = new Set(made.map(x => x.id));
+      const prune = s => { s.sub = (s.sub || []).filter(x => { prune(x); return (x.items || []).length || (x.sub || []).length; }); if (!s.sub.length) delete s.sub; };
+      const old = (root.sub || []).filter(x => !ids.has(x.id)); old.forEach(prune);
+      const kept = old.filter(x => (x.items || []).length || (x.sub || []).length);
+      const loose = root.items || [];
+      if (loose.length) { const last = kept[kept.length - 1] || (kept.push({ id: 's-' + root.id + '-more', t: 'עוד', items: [] }), kept[kept.length - 1]); last.items = [...(last.items || []), ...loose]; }
+      root.items = []; root.sub = [...made, ...kept];
     } else if (o.op === 'remove') {
       // הסרת פריט (לפי מזהה, או לפי הכותרת). פריט שכבר לא קיים מדולג.
       const x = locate(a, o.id, o.find); if (x) x.s.items.splice(x.i, 1);

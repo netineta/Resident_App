@@ -180,7 +180,7 @@ select.field{appearance:auto}
 .fold summary{list-style:none;cursor:pointer;padding:14px 16px;display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:8px 10px;font-weight:700}
 .fold summary::-webkit-details-marker{display:none}
 .fold summary::after{content:"+";color:var(--blue);grid-column:3;grid-row:1}
-.fold[open] summary::after{content:"–"}
+.fold[open]>summary::after{content:"–"}
 .fold .ft{grid-column:1;grid-row:1}
 .fold .cnt{grid-column:2;grid-row:1;font-variant-numeric:tabular-nums}
 .fold summary .bar{grid-column:1/-1;grid-row:2;display:block;height:6px}
@@ -336,7 +336,7 @@ body:has(#app[data-tint]) #mode{top:calc(env(safe-area-inset-top,0px) + 30px);le
 .tgrid tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--sb,#eef5fb) 35%,transparent)}
 .tgrid td:first-child{white-space:nowrap;font-weight:600}
 .share-row{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0}
-.paper .share-row .share,.paper .share-row .share-open{flex:1 1 140px;min-height:44px;border-radius:14px;padding:10px 12px;font:inherit;font-weight:600;white-space:nowrap;text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center}
+.paper .share-row .share,.paper .share-row .share-open{flex:1 1 104px;min-height:44px;border-radius:14px;padding:10px 12px;font:inherit;font-weight:600;white-space:nowrap;text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center}
 .paper .share-row .share{background:var(--st,var(--blue));color:#fff;border:0;cursor:pointer}
 :root[data-mode="night"] .paper .share-row .share{color:#13202e}
 .paper .share-row .share-open{border:2px solid var(--line);color:var(--ink);background:var(--surface)}
