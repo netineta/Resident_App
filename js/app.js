@@ -43,10 +43,15 @@ const app = document.getElementById('app');
 const $ = id => document.getElementById(id);
 
 /* ---------- navigation (with the phone's back button) ---------- */
-history.replaceState({ d: 0 }, '');
-function go(v) { stack.push(view); view = v; history.pushState({ d: stack.length }, ''); render(); scrollTo(0, 0); }
+// The open screen and the way back are kept in the browser history, so a refresh returns to the same screen and place.
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+const hs = history.state || {};
+let resume = hs.v && Array.isArray(hs.s) ? { v: hs.v, s: hs.s, y: hs.y || 0 } : null;
+const saveState = (d, extra) => ({ d, v: view, s: stack, ...(extra || {}) });
+if (!resume) history.replaceState(saveState(0), '');
+function go(v) { stack.push(view); view = v; history.pushState(saveState(stack.length), ''); render(); scrollTo(0, 0); }
 function back() { if (stack.length) history.back(); else home(); }
-function home() { if (stack.length) history.go(-stack.length); else { view = { name: 'home' }; render(); scrollTo(0, 0); } }
+function home() { if (stack.length) history.go(-stack.length); else { view = { name: 'home' }; history.replaceState(saveState(0), ''); render(); scrollTo(0, 0); } }
 addEventListener('popstate', e => {
   const d = (e.state && e.state.d) || 0;
   if (d >= stack.length) return;
@@ -55,6 +60,20 @@ addEventListener('popstate', e => {
   $('sheet').hidden = true;
   render(); scrollTo(0, 0);
 });
+// remember how far down the screen was, just before a refresh or when the app goes to the background
+const keepScroll = () => { try { history.replaceState(saveState(stack.length, { y: Math.round(scrollY) }), ''); } catch (e) {} };
+let scrollT; addEventListener('scroll', () => { clearTimeout(scrollT); scrollT = setTimeout(keepScroll, 300); }, { passive: true });
+addEventListener('pagehide', keepScroll);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') keepScroll(); });
+// first screen after loading: the one that was open before the refresh, if there was one
+function startView() {
+  if (resume) { view = resume.v; stack = resume.s; } else { view = { name: 'home' }; stack = []; }
+}
+function showFirst() {
+  const r = resume; resume = null;
+  try { render(); } catch (e) { view = { name: 'home' }; stack = []; history.replaceState(saveState(0), ''); render(); }
+  if (r && r.y) requestAnimationFrame(() => scrollTo(0, r.y));
+}
 
 /* ---------- folding parts of a text page ---------- */
 // "צמצום" at the bottom of an open part folds it. After folding from far down, the page returns to the part's title.
@@ -572,12 +591,14 @@ async function startGuest() {
   app.innerHTML = '<div class="spin" aria-label="טוען"></div>';
   try { C = await loadPublic(); } catch (e) { app.innerHTML = '<p class="err">לא הצלחתי לטעון את התוכן. בדקו את החיבור לאינטרנט ונסו שוב.</p>'; return; }
   TXT = {};
-  setupChrome(); view = { name: 'home' }; stack = []; render();
+  setupChrome();
+  if (resume) { startView(); showFirst(); } else { view = { name: 'home' }; stack = []; render(); }
 }
 async function startMember() {
   mode = 'member';
   const cached = store.get('content', null);
-  if (cached) { C = cached; setupChrome(); render(); }
+  if (resume) startView();
+  if (cached) { C = cached; setupChrome(); showFirst(); }
   else app.innerHTML = '<div class="spin" aria-label="טוען"></div>';
   try {
     const full = await FB.loadFull();
@@ -586,7 +607,8 @@ async function startMember() {
   } catch (e) {
     if (!C) { app.innerHTML = '<p class="err">לא הצלחתי לטעון את התוכן. בדקו את החיבור לאינטרנט ונסו שוב.</p>'; return; }
   }
-  setupChrome(); render();
+  setupChrome();
+  if (resume) showFirst(); else render();
   FB.loadText().then(t => { TXT = t || {}; });
 }
 
