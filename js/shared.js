@@ -62,10 +62,11 @@ export function applyContentUpdate(content, u) {
     if (!s) throw new Error('הסעיף "' + (o.secFind || o.sec) + '" לא נמצא'); return s;
   };
   // סעיף לפי מזהה (sec), לפי תחילת הכותרת (find, לא ריקה), או לפי כותרת של פריט שנמצא בו (item).
+  // in: מזהה של סעיף אב, כדי לחפש רק בתוכו (למשל רק בתוך מחלקה א׳).
   const pickSec = (a, o, quiet) => {
-    const all = secsOf(a), s = (o.sec && all.find(v => v.id === o.sec)) || (o.find && all.find(v => (v.t || '').trim().startsWith(o.find)))
+    const par = o.in && secsOf(a).find(v => v.id === o.in), all = par ? secsOf({ secs: par.sub || [] }) : secsOf(a), s = (o.sec && all.find(v => v.id === o.sec)) || (o.find && all.find(v => (v.t || '').trim().startsWith(o.find)))
       || (o.secFind && all.find(v => (v.t || '').trim().startsWith(o.secFind))) || (o.item && all.find(v => (v.items || []).some(i => (i.t || '').trim() === o.item)));
-    if (!s && !quiet) throw new Error('הסעיף "' + (o.find || o.secFind || o.item || o.sec) + '" לא נמצא'); return s;
+    if (!s && !quiet) throw new Error('הסעיף "' + (o.find || o.secFind || o.item || o.sec) + '" לא נמצא' + (par ? ' בתוך "' + par.t + '"' : '')); return s;
   };
   for (const o of u.ops) {
     if (o.op === 'emerg') {
