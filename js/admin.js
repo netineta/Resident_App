@@ -239,7 +239,7 @@ function wireEditor(p) {
   const st = $('stagesTa'); if (st) st.oninput = () => { W.stages = st.value.split('\n').map(x => x.trim()).filter(Boolean); setDirty(); };
   p.querySelectorAll('[data-pv]').forEach(b => b.onclick = () => {
     const box = p.querySelector(`[data-pvbox="${b.dataset.pv}"]`); box.hidden = !box.hidden;
-    if (!box.hidden) box.innerHTML = mdHtml(getAt(b.dataset.pv + '.md'));
+    if (!box.hidden) box.innerHTML = mdHtml(getAt(b.dataset.pv + '.md'), { grid: getAt(b.dataset.pv + '.tv') === 'grid' });
     b.textContent = box.hidden ? 'תצוגה מקדימה' : 'סגירת התצוגה';
   });
   p.querySelectorAll('[data-up]').forEach(el => el.onchange = () => uploadDoc(el.dataset.up, [...el.files], p.querySelector(`[data-prog="${el.dataset.up}"]`)));

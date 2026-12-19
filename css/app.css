@@ -328,6 +328,13 @@ body:has(#app[data-tint]) #mode{top:calc(env(safe-area-inset-top,0px) + 30px);le
 .trow>div.first{background:var(--sky-soft);border-top:0;font-weight:700}
 .trow dt{color:var(--muted);font-size:.92rem;line-height:1.35} .trow .first dt{color:var(--ink);font-weight:600}
 .trow dd{margin:0;line-height:1.4}
+.tgrid-wrap{overflow-x:auto;margin:0 -4px}
+.tgrid{width:100%;border-collapse:collapse;font-size:.82rem;line-height:1.35;overflow-wrap:normal;word-break:normal}
+.tgrid bdi{white-space:nowrap}
+.tgrid th{background:var(--sb,var(--sky-soft));color:var(--st,var(--blue));font-weight:700;text-align:start;padding:7px 5px;white-space:nowrap}
+.tgrid td{padding:7px 5px;border-top:1px solid var(--line);vertical-align:top}
+.tgrid tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--sb,#eef5fb) 35%,transparent)}
+.tgrid td:first-child{white-space:nowrap;font-weight:600}
 .share-row{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0}
 .paper .share-row .share,.paper .share-row .share-open{flex:1 1 140px;min-height:44px;border-radius:14px;padding:10px 12px;font:inherit;font-weight:600;white-space:nowrap;text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center}
 .paper .share-row .share{background:var(--st,var(--blue));color:#fff;border:0;cursor:pointer}

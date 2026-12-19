@@ -39,9 +39,12 @@ function listHtml(items, lvl = 0) {
   return `<ul class="mdl${lvl ? ' sub' : ''}">${items.map(x => `<li class="${x.mk === '-' ? 'li-dot' : 'li-num'}">${x.mk === '-' ? '' : `<span class="li-mk">${esc(x.mk)}</span>`}<div>${x.lines.map(inline).join('<br>')}${x.kids.length ? listHtml(x.kids, lvl + 1) : ''}</div></li>`).join('')}</ul>`;
 }
 // Tables become one small card per row, so nothing scrolls sideways on a phone.
+// A page whose item has tv: "grid" (a schedule, for example) shows them as a compact table instead.
+let GRID = false;
 function tableHtml(rows) {
   const cells = rows.map(r => r.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim())).filter(r => !r.every(c => /^:?-+:?$/.test(c)));
   const [head, ...body] = cells;
+  if (GRID) return `<div class="tgrid-wrap"><table class="tgrid"><thead><tr>${head.map(h => `<th>${inline(h)}</th>`).join('')}</tr></thead><tbody>${body.map(r => `<tr>${head.map((_, i) => `<td>${inline(r[i] || '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   return `<div class="trows">${body.map(r => `<dl class="trow">${r.map((c, i) => `<div class="${i ? '' : 'first'}"><dt>${inline(head[i] || '')}</dt><dd>${inline(c)}</dd></div>`).join('')}</dl>`).join('')}</div>`;
 }
 const band = (cls, t) => {
@@ -101,7 +104,8 @@ function blocks(lines) {
 }
 
 // "=== כותרת" פותח כרטיס נפרד מתחת למסמך (דגשים והערות).
-export function mdHtml(text) {
+export function mdHtml(text, opts) {
+  GRID = !!(opts && opts.grid);
   const parts = [{ t: '', l: [] }];
   for (const l of String(text || '').replace(/\r/g, '').split('\n')) {
     const m = /^===\s+(.*)$/.exec(l);
