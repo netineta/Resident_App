@@ -209,12 +209,11 @@
       {
        "id": "s-wb-gen",
        "t": "כללי",
-       "flat": true,
        "items": [
         {
          "id": "i-wb-welcome",
          "k": "s",
-         "t": "כללי - ברוכים הבאים למחלקה ב׳"
+         "t": "ברוכים הבאים למחלקה ב׳"
         }
        ]
       },
@@ -266,8 +265,7 @@
       },
       {
        "id": "s-wb-family",
-       "t": "",
-       "flat": true,
+       "t": "ניהול מפגש עם משפחה ו/או קרובים",
        "items": [
         {
          "id": "i-u",
@@ -1686,6 +1684,7 @@
   "2026-12-19-study-table",
   "2026-12-19-ward-icons",
   "2026-12-19-ward-b-layout",
-  "2026-12-19-vaccination-title"
+  "2026-12-19-vaccination-title",
+  "2026-12-19-ward-b-fold"
  ]
 }

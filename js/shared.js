@@ -88,7 +88,11 @@ export function applyContentUpdate(content, u) {
     }
     const a = area(o.area);
     if (o.op === 'set') {
-      const x = locate(a, o.id, o.find); if (!x) throw new Error('הפריט "' + (o.find || o.id) + '" לא נמצא');
+      // match: [["מילה", "מילה"]] – אם הפריט לא נמצא לפי מזהה או כותרת מדויקת, לפי מילים בכותרת (רק בתוך הסעיף in, אם ניתן).
+      const wk = t => String(t || '').replace(/[^א-תa-z0-9]/gi, ''), par = o.in && secsOf(a).find(v => v.id === o.in);
+      const x = locate(a, o.id, o.find) || (o.match && secsOf(par ? { secs: [par] } : a).flatMap(s => (s.items || []).map((it, i) => ({ s, it, i })))
+        .find(y => o.match.some(ws => ws.every(w => wk(y.it.t).includes(wk(w))))));
+      if (!x) throw new Error('הפריט "' + (o.find || o.id) + '" לא נמצא');
       Object.assign(x.it, o.set);
     } else if (o.op === 'replace') {
       // החלפת קטעים בתוך הטקסט של דף קיים, בלי לגעת בשאר הטקסט. קטע שכבר הוחלף לא מוחלף שוב.
