@@ -66,6 +66,12 @@ function blocks(lines) {
       out += m[1] === '###' ? `<h3>${inline(m[2])}</h3>` : band({ '#': '', '##': 'g', '#!': 'r' }[m[1]], m[2]);
       i++; continue;
     }
+    // "@ files/x.pdf | כותרת": buttons that share the PDF (to email, WhatsApp...) or open it for printing
+    if ((m = /^@\s+(files\/[\w.-]+\.pdf)(?:\s+\|\s+(.*))?$/.exec(l))) {
+      const t = (m[2] || '').trim();
+      out += `<div class="share-row"><button class="share" type="button" data-f="${esc(m[1])}" data-t="${esc(t)}">שליחה / שיתוף</button><a class="share-open" href="${esc(m[1])}" target="_blank" rel="noopener">פתיחה להדפסה</a></div>`;
+      i++; continue;
+    }
     if (/^>/.test(l)) {
       const q = []; while (i < lines.length && /^>/.test(lines[i])) q.push(lines[i++].replace(/^> ?/, ''));
       out += `<div class="mdbox">${blocks(q)}</div>`; continue;
@@ -88,7 +94,7 @@ function blocks(lines) {
       out += listHtml(root); continue;
     }
     const p = [];
-    while (i < lines.length && lines[i].trim() && !/^(#|>|\s*\||---+\s*$)/.test(lines[i]) && !(ITEM.test(lines[i]))) p.push(lines[i++]);
+    while (i < lines.length && lines[i].trim() && !/^(#|>|@\s|\s*\||---+\s*$)/.test(lines[i]) && !(ITEM.test(lines[i]))) p.push(lines[i++]);
     out += `<p>${(p.length ? p : [lines[i++]]).map(inline).join('<br>')}</p>`;
   }
   return out;
@@ -113,4 +119,4 @@ export function parseMdFile(raw) {
   return { title: meta['כותרת'] || '', sub: meta['תת-כותרת'] || '', area: meta['תחום'] || '', sec: meta['סעיף'] ? meta['סעיף'].split('>').map(x => x.trim()) : [], md: (m ? m[2] : s).trim() };
 }
 
-export const mdPlain = t => String(t || '').replace(/\[([^\[\]]+)\]\(https?:[^\s()]+\)/g, '$1').replace(/\*\*|\+\+|!!|\/\//g, '').replace(/^[#>=!+|\s-]+/gm, '').replace(/\|/g, ' ');
+export const mdPlain = t => String(t || '').replace(/\[([^\[\]]+)\]\(https?:[^\s()]+\)/g, '$1').replace(/\*\*|\+\+|!!|\/\//g, '').replace(/^@\s.*$/gm, '').replace(/^[#>=!+|\s-]+/gm, '').replace(/\|/g, ' ');

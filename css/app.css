@@ -328,6 +328,12 @@ body:has(#app[data-tint]) #mode{top:calc(env(safe-area-inset-top,0px) + 30px);le
 .trow>div.first{background:var(--sky-soft);border-top:0;font-weight:700}
 .trow dt{color:var(--muted);font-size:.92rem;line-height:1.35} .trow .first dt{color:var(--ink);font-weight:600}
 .trow dd{margin:0;line-height:1.4}
+.share-row{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0}
+.paper .share-row .share,.paper .share-row .share-open{flex:1 1 140px;min-height:44px;border-radius:14px;padding:10px 12px;font:inherit;font-weight:600;white-space:nowrap;text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center}
+.paper .share-row .share{background:var(--st,var(--blue));color:#fff;border:0;cursor:pointer}
+:root[data-mode="night"] .paper .share-row .share{color:#13202e}
+.paper .share-row .share-open{border:2px solid var(--line);color:var(--ink);background:var(--surface)}
+.paper .share-row .share-open::after{content:none}
 .orig{align-self:center;padding:10px 20px;background:var(--surface);min-height:44px}
 
 /* a checklist line whose text opens a page */

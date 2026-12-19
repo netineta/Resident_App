@@ -267,6 +267,27 @@ function renderMd(it, pages) {
   ${pages.length ? '<button class="ghost orig" id="orig" type="button">צפייה במסמך המקורי</button>' : ''}`;
   $('bk').onclick = back;
   const o = $('orig'); if (o) o.onclick = () => go({ name: 'doc', id: view.id, orig: true });
+  bindShare();
+}
+
+// Share buttons for printable PDFs ("@ files/x.pdf | כותרת"). The file is fetched as soon as the page opens,
+// because iOS only opens the share sheet when share() is called right away in the tap. Fallback: an email with the link.
+function bindShare() {
+  app.querySelectorAll('button.share').forEach(b => {
+    const url = new URL(b.dataset.f, location.href).href, title = b.dataset.t || 'דף להדפסה';
+    let file = null;
+    fetch(url).then(r => r.ok ? r.blob() : null).then(bl => { if (bl) file = new File([bl], title + '.pdf', { type: 'application/pdf' }); }).catch(() => {});
+    b.onclick = () => {
+      const mail = () => { location.href = 'mailto:?subject=' + encodeURIComponent(title) + '&body=' + encodeURIComponent(title + ' (PDF להדפסה):\n' + url); };
+      let p = null;
+      try {
+        if (file && navigator.canShare && navigator.canShare({ files: [file] })) p = navigator.share({ files: [file], title });
+        else if (navigator.share) p = navigator.share({ title, text: title + ' (PDF להדפסה)', url });
+      } catch (e) { p = null; }
+      if (!p) return mail();
+      p.catch(e => { if (!e || e.name !== 'AbortError') mail(); });
+    };
+  });
 }
 
 // An open information page (a public procedure): the same look as a text document, with a link to the official source.
