@@ -62,12 +62,16 @@ function blocks(lines) {
       const q = []; i++;
       while (i < lines.length && !/^(#\+|##|#!|#)\s/.test(lines[i]) && !/^---+\s*$/.test(lines[i])) q.push(lines[i++]);
       const [he, en] = m[1].split(/\s+\|\s+/);
-      out += `<details class="mdf"><summary><span class="bt"><span>${inline(he)}</span>${en ? `<span class="en" dir="ltr">${esc(en)}</span>` : ''}</span></summary><div class="mdfb">${blocks(q)}</div></details>`;
+      out += `<details class="mdf"><summary><span class="bt"><span>${inline(he)}</span>${en ? `<span class="en" dir="ltr">${esc(en)}</span>` : ''}</span></summary><div class="mdfb">${blocks(q)}<button class="mdf-close" type="button">צמצום</button></div></details>`;
       continue;
     }
-    if ((m = /^(###|##|#!|#)\s+(.*)$/.exec(l))) {
-      out += m[1] === '###' ? `<h3>${inline(m[2])}</h3>` : band({ '#': '', '##': 'g', '#!': 'r' }[m[1]], m[2]);
-      i++; continue;
+    if ((m = /^###\s+(.*)$/.exec(l))) { out += `<h3>${inline(m[1])}</h3>`; i++; continue; }
+    // A band opens a section, up to the next band or ruler line. It starts open and folds on tap.
+    if ((m = /^(##|#!|#)\s+(.*)$/.exec(l))) {
+      const q = []; i++;
+      while (i < lines.length && !/^(##|#!|#)\s/.test(lines[i]) && !/^---+\s*$/.test(lines[i])) q.push(lines[i++]);
+      out += `<details class="bandd" open><summary>${band({ '#': '', '##': 'g', '#!': 'r' }[m[1]], m[2])}</summary>${q.some(x => x.trim()) ? `<div class="bandb">${blocks(q)}</div>` : ''}</details>`;
+      continue;
     }
     // "@ files/x.pdf | כותרת": buttons that share the PDF (to email, WhatsApp...) or open it for printing
     if ((m = /^@\s+(files\/[\w.-]+\.pdf)(?:\s+\|\s+(.*))?$/.exec(l))) {

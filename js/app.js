@@ -56,6 +56,16 @@ addEventListener('popstate', e => {
   render(); scrollTo(0, 0);
 });
 
+/* ---------- folding parts of a text page ---------- */
+// "צמצום" at the bottom of an open part folds it. After folding from far down, the page returns to the part's title.
+const foldBack = d => setTimeout(() => { const t = d.querySelector(':scope>summary'); if (!d.open && t && t.getBoundingClientRect().top < 0) t.scrollIntoView({ block: 'start' }); }, 0);
+app.addEventListener('click', e => {
+  const b = e.target.closest('.mdf-close');
+  if (b) { const d = b.closest('details'); if (d) { d.open = false; foldBack(d); } return; }
+  const s = e.target.closest('details.mdf>summary,details.bandd>summary');
+  if (s) foldBack(s.parentElement);
+});
+
 /* ---------- content helpers ---------- */
 function eachItem(cb) {
   const walk = (a, s) => { (s.items || []).forEach(it => cb(it, s, a)); (s.sub || []).forEach(x => walk(a, x)); };
@@ -264,8 +274,9 @@ function renderMd(it, pages) {
   app.innerHTML = `<div class="top"><button class="back" id="bk">חזרה</button>${a ? areaChip(a.id) : ''}<h1 class="small">${a ? `<em class="crumb">${esc(a.t)}</em>` : ''}<span>${esc(it.t)}</span>${it.sub ? `<small>${esc(it.sub)}</small>` : ''}</h1></div>
   ${mdHtml(it.md, { grid: it.tv === 'grid' })}
   ${it.src && /^https:/.test(it.src.u) ? `<a class="item file" href="${esc(it.src.u)}" target="_blank" rel="noopener"><span>${esc(it.src.t)}</span><small>קישור חיצוני</small></a>` : ''}
-  ${pages.length ? '<button class="ghost orig" id="orig" type="button">צפייה במסמך המקורי</button>' : ''}`;
-  $('bk').onclick = back;
+  ${pages.length ? '<button class="ghost orig" id="orig" type="button">צפייה במסמך המקורי</button>' : ''}
+  <button class="ghost orig backbot" id="bk2" type="button">חזרה ל${a ? esc(a.t) : 'תפריט'}</button>`;
+  $('bk').onclick = back; $('bk2').onclick = back;
   const o = $('orig'); if (o) o.onclick = () => go({ name: 'doc', id: view.id, orig: true });
   bindShare();
 }
