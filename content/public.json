@@ -380,7 +380,8 @@
      "h": "שירותי טיפול נוספים",
      "fold": true,
      "items": [],
-     "ic": "zap"
+     "ic": "zap",
+     "tn": "rose"
     },
     {
      "id": "s-10",
@@ -394,7 +395,8 @@
        "locked": true
       }
      ],
-     "ic": "users"
+     "ic": "users",
+     "tn": "olive"
     },
     {
      "id": "s-11",
@@ -1702,6 +1704,7 @@
   "2026-12-19-vaccination-title",
   "2026-12-19-ward-b-fold",
   "2026-12-19-family-guide-title",
-  "2026-12-19-call-layout"
+  "2026-12-19-call-layout",
+  "2026-12-19-ect-od-tint"
  ]
 }

@@ -1023,5 +1023,29 @@
     ]
    }
   ]
+ },
+ {
+  "id": "2026-12-19-ect-od-tint",
+  "t": "ECT ודיאלוג פתוח: קו דק בצבע עדין, כמו במחלקות",
+  "ops": [
+   {
+    "op": "secset",
+    "area": "wards",
+    "sec": "s-z",
+    "find": "ECT",
+    "set": {
+     "tn": "rose"
+    }
+   },
+   {
+    "op": "secset",
+    "area": "wards",
+    "sec": "s-10",
+    "find": "דיאלוג פתוח",
+    "set": {
+     "tn": "olive"
+    }
+   }
+  ]
  }
 ]
