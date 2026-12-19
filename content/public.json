@@ -620,7 +620,8 @@
        "t": "טמפלייט לכתיבת קבלה: עציר",
        "locked": true
       }
-     ]
+     ],
+     "fold": true
     },
     {
      "id": "s-1p",
@@ -632,7 +633,8 @@
        "t": "מינוני תרופות לשימוש במיון",
        "locked": true
       }
-     ]
+     ],
+     "fold": true
     },
     {
      "id": "s-1r",
@@ -650,7 +652,8 @@
        "t": "מערכת לאיתור אזורי אשפוז פסיכיאטרי",
        "u": "https://psychiatryzone.netlify.app/"
       }
-     ]
+     ],
+     "fold": true
     },
     {
      "items": [
@@ -662,8 +665,8 @@
       }
      ],
      "id": "s-debrief-er",
-     "t": "",
-     "h": "דיווח"
+     "t": "דיווח",
+     "fold": true
     }
    ]
   },
@@ -1706,6 +1709,7 @@
   "2026-12-19-family-guide-title",
   "2026-12-19-call-layout",
   "2026-12-19-ect-od-tint",
-  "2026-12-19-family-sec-title"
+  "2026-12-19-family-sec-title",
+  "2026-12-19-er-fold"
  ]
 }
