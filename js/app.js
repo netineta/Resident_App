@@ -178,7 +178,7 @@ function rowHtml(it) {
     case 'p': return `<button class="item file" id="${id}" data-pg="${esc(it.pg)}"><span class="ft">${BOOKSVG}${esc(it.t)}</span><small>פתיחה</small></button>`;
     // ref: the same page listed in another section as well
     case 'r': return `<button class="item file" id="${id}" data-info="${esc(it.ref || it.id)}">${ti(it.ic || "r")}<span>${esc(it.t)}</span><small>פתיחה</small>${CHEV}</button>`;
-    case 'l': return `<a class="item file" id="${id}" href="${esc(it.u)}" target="_blank" rel="noopener">${ti(it.ic || "l")}<span>${esc(it.t)}</span><small>קישור חיצוני</small></a>`;
+    case 'l': return `<a class="item file" id="${id}" href="${esc(it.u)}" target="_blank" rel="noopener">${ti(it.ic || "l")}<span>${esc(it.t)}</span><small>${/^https?:/.test(it.u || '') ? 'קישור חיצוני' : 'פתיחה'}</small></a>`;
     case 'n': return `<div class="item info" id="${id}"><span><b>${esc(it.t)}</b><br><span class="muted">${(it.lines || []).map(esc).join('<br>')}</span></span><a class="tel" dir="ltr" href="tel:${esc(it.num)}">${esc(it.num)}</a></div>`;
     case 'c': {
       const docBtn = it.doc && mode === 'member' ? `<button class="x" type="button" data-doc="${esc(it.doc)}">פתיחת המסמך</button>` : '';
