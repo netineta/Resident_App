@@ -497,5 +497,62 @@
     }
    }
   ]
+ },
+ {
+  "id": "2026-12-19-ward-icons",
+  "t": "עבודת שגרה במחלקות: אייקון וצבע עדין לכל מחלקה, ושם חדש: מחלקה ו׳ - פסיכוגריאטריה",
+  "ops": [
+   {
+    "op": "secset",
+    "area": "wards",
+    "sec": "s-p",
+    "find": "מחלקה א",
+    "set": {
+     "ic": "door-closed",
+     "tn": "slate"
+    }
+   },
+   {
+    "op": "secset",
+    "area": "wards",
+    "sec": "s-q",
+    "find": "מחלקה ב",
+    "set": {
+     "ic": "door-open",
+     "tn": "blue"
+    }
+   },
+   {
+    "op": "secset",
+    "area": "wards",
+    "sec": "s-v",
+    "find": "מחלקת פסיכוגריאטריה",
+    "set": {
+     "t": "מחלקה ו׳ - פסיכוגריאטריה",
+     "ic": "cane",
+     "tn": "plum"
+    }
+   },
+   {
+    "op": "secset",
+    "area": "wards",
+    "sec": "s-x",
+    "find": "מחלקת סוטריה",
+    "set": {
+     "ic": "wind",
+     "tn": "teal"
+    }
+   },
+   {
+    "op": "secset",
+    "area": "wards",
+    "sec": "s-y",
+    "find": "מחלקת אשפוז יום",
+    "set": {
+     "ic": "sun",
+     "tn": "ochre"
+    }
+   }
+  ]
  }
 ]

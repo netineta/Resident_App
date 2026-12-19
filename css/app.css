@@ -475,3 +475,9 @@ button.item.file>small,.cklink small{display:none}
 #app.reading[data-tint] .top h1>span{grid-column:1/-1;font-family:"Heebo","Assistant",Arial,sans-serif;font-weight:600;font-size:1.25rem;line-height:1.25}
 #app.reading[data-tint] .top h1>small{grid-column:1/-1;margin-top:-6px;font-size:.9rem}
 #app[data-tint] :is(.trow>div.first,.paper .mdbox){background:color-mix(in srgb,var(--sb) 60%,var(--surface))}
+
+/* a muted tone for one section (field tn): its icon and a thin line on its side, e.g. a ward */
+.fold[data-tn=slate]{--wc:#55698C} .fold[data-tn=blue]{--wc:#2F74AE} .fold[data-tn=plum]{--wc:#7E6196} .fold[data-tn=teal]{--wc:#3A8278} .fold[data-tn=ochre]{--wc:#A57A33}
+:root[data-mode="night"] .fold[data-tn=slate]{--wc:#9AAED0} :root[data-mode="night"] .fold[data-tn=blue]{--wc:#74B9EE} :root[data-mode="night"] .fold[data-tn=plum]{--wc:#BFA3D6} :root[data-mode="night"] .fold[data-tn=teal]{--wc:#7CC5BA} :root[data-mode="night"] .fold[data-tn=ochre]{--wc:#E0B56A}
+.fold[data-tn]{border-inline-start:3px solid var(--wc)}
+.fold[data-tn]>summary .ti{color:var(--wc)}
