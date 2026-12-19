@@ -122,6 +122,9 @@ export function applyContentUpdate(content, u) {
         const s = secOf(a, o);
         (s.items = s.items || []).push(item);
       }
+    } else if (o.op === 'remove') {
+      // הסרת פריט (לפי מזהה, או לפי הכותרת). פריט שכבר לא קיים מדולג.
+      const x = locate(a, o.id, o.find); if (x) x.s.items.splice(x.i, 1);
     } else if (o.op === 'secset') {
       // שינוי שדות של סעיף קיים (כותרת, כותרת עליונה h, אייקון ic). unset: שדות שמוסרים מהסעיף.
       const s = pickSec(a, o); Object.assign(s, o.set || {}); (o.unset || []).forEach(k => delete s[k]);
