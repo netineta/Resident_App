@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>התקנת מרכז הידע למתמחה</title>
+<meta name="description" content="התקנת האפליקציה בטלפון">
+<meta property="og:title" content="מרכז הידע למתמחה">
+<meta property="og:description" content="התקנת האפליקציה בטלפון">
+<meta property="og:image" content="https://netineta.github.io/Resident_App/icons/icon-512.png">
+<meta name="theme-color" content="#F2F8FC">
+<meta name="color-scheme" content="only light">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="מרכז הידע">
+<script>
+// Chrome may offer the install before the rest of the page is ready, so listen first.
+var offer = null;
+addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); offer = e; dispatchEvent(new Event('offer')); });
+// Opened from the installed icon: go straight to the app.
+if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) location.replace('../');
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Assistant:wght@400;600;700&family=Heebo:wght@300;500;600;800&display=swap">
+<link rel="stylesheet" href="../css/app.css">
+<style>
+.inst{max-width:420px;min-height:100vh;min-height:100svh;margin:0 auto;padding:32px 20px;display:flex;flex-direction:column;justify-content:center;gap:18px;text-align:center}
+.inst .logo{width:112px;height:112px;border-radius:26px;margin:0 auto;box-shadow:0 8px 24px rgba(31,51,80,.16)}
+.inst h1{font-family:"Heebo",var(--body);font-weight:800}
+.inst .go{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;border:0;border-radius:18px;padding:16px;background:#2672B2;color:#fff;font-weight:700;font-size:1.15rem;text-decoration:none}
+.inst .go:disabled{opacity:.6}
+.inst svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.inst .how{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:18px;text-align:start;display:flex;flex-direction:column;gap:12px}
+.inst .how h2{font-family:"Heebo",var(--body);font-size:1.08rem}
+.inst ol{margin:0;padding-inline-start:22px;display:flex;flex-direction:column;gap:10px}
+.inst .how svg{width:20px;height:20px;vertical-align:-4px;color:#2672B2}
+.inst .skip{color:var(--muted);padding:8px}
+.inst .copy{align-self:stretch;border:2px solid var(--line);border-radius:14px;background:none;padding:12px;font-weight:700}
+</style>
+</head>
+<body>
+<main class="inst">
+  <img class="logo" src="../icons/icon-192.png" alt="" width="112" height="112">
+  <div><h1>מרכז הידע למתמחה</h1><p class="muted" id="sub">התקנה בטלפון, בלי חנות אפליקציות</p></div>
+  <button class="go" id="go" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span id="goT">התקנה</span></button>
+  <section class="how" id="steps" aria-live="polite" hidden></section>
+  <a class="skip" id="skip" href="../">המשך לאתר בלי התקנה</a>
+</main>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); }, ua = navigator.userAgent;
+  var ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  var android = /Android/.test(ua);
+  // Browsers that open inside another app (Facebook, Instagram, Gmail...) cannot install.
+  var inApp = /FBAN|FBAV|Instagram|Line\/|; wv\)/.test(ua) || (ios && !/Safari\//.test(ua));
+  var share = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></svg>';
+  var url = location.origin + location.pathname;
+
+  function show(html) { $('steps').innerHTML = html; $('steps').hidden = false; }
+  function manual() {
+    if (inApp) {
+      show('<h2>צריך לפתוח בדפדפן</h2><p>הקישור נפתח בתוך אפליקציה אחרת, ומשם אי אפשר להתקין. העתיקו את הקישור ופתחו אותו ב-' + (ios ? 'Safari' : 'Chrome') + '.</p><button class="copy" id="copy" type="button">העתקת הקישור</button>');
+      $('copy').onclick = function () {
+        var b = this;
+        navigator.clipboard.writeText(url).then(function () { b.textContent = 'הקישור הועתק'; }, function () { b.textContent = url; });
+      };
+    } else if (ios) {
+      show('<h2>התקנה באייפון</h2><ol><li>לוחצים על <b>שיתוף</b> ' + share + '<br><span class="muted">לא רואים את הכפתור? הוא נמצא בתפריט <b dir="ltr">•••</b></span></li><li>גוללים ובוחרים <b>הוספה למסך הבית</b></li><li>לוחצים <b>הוסף</b></li></ol>');
+    } else if (android) {
+      show('<h2>התקנה מתפריט הדפדפן</h2><ol><li>פותחים את התפריט <b>⋮</b></li><li>בוחרים <b>התקנה</b> או <b>הוספה למסך הבית</b><br><span class="muted">השם משתנה לפי גרסת הדפדפן</span></li></ol>');
+    } else {
+      show('<h2>ההתקנה מיועדת לטלפון</h2><p>פתחו את הקישור הזה בטלפון:</p><p dir="ltr" style="overflow-wrap:anywhere;text-align:center"><b>' + url + '</b></p>');
+    }
+  }
+  function done() {
+    $('go').hidden = true; $('skip').hidden = true;
+    $('sub').textContent = 'ההתקנה אושרה';
+    show('<h2>עוד רגע זה מוכן</h2><p>האייקון "מרכז הידע" יופיע במסך הבית או ברשימת האפליקציות. מעכשיו נכנסים ממנו.</p>');
+  }
+  function reset() { $('go').disabled = false; $('goT').textContent = 'התקנה'; }
+  function ask() {
+    var p = offer; offer = null; reset(); $('steps').hidden = true;
+    p.prompt();
+    p.userChoice.then(function (r) { if (r.outcome === 'accepted') done(); });
+  }
+
+  addEventListener('appinstalled', done);
+  if (ios || inApp || !android) manual(); else $('go').hidden = false;
+  if (offer) $('go').hidden = false;
+  addEventListener('offer', function () { if (!ios) { $('go').hidden = false; if (!android) $('steps').hidden = true; } });
+  $('go').onclick = function () {
+    if (offer) return ask();
+    // The offer can arrive a moment after the page opens: wait briefly, then show the manual steps.
+    $('go').disabled = true; $('goT').textContent = 'רק רגע';
+    var n = 0, t = setInterval(function () {
+      if (offer) { clearInterval(t); reset(); ask(); }
+      else if (++n > 12) { clearInterval(t); reset(); manual(); }
+    }, 200);
+  };
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js').catch(function () {});
+})();
+</script>
+</body>
+</html>

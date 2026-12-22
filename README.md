@@ -3,6 +3,7 @@
 אתר למתמחים בפסיכיאטריה במרכז הירושלמי לבריאות הנפש, קמפוס כפר שאול: מסלול ההתמחות, נהלים ומסמכים, צ'קליסטים, שאלה יומית, רשימת קריאה ולחצן מצוקה.
 
 - **האתר:** https://netineta.github.io/Resident_App/
+- **קישור להתקנה בטלפון:** https://netineta.github.io/Resident_App/install/
 - **גרסת הדגמה (לכנסים):** https://netineta.github.io/Resident_App/?guest
 - **מדריך הקמה:** [SETUP.md](SETUP.md)
 
@@ -17,6 +18,7 @@
 | `js/fb.js` | כניסה, הרשאות, טעינת תוכן ומסמכים |
 | `content/public.json` | תוכן גרסת ההדגמה (ללא מסמכים ופרטים פנימיים) |
 | `firestore.rules`, `storage.rules` | כללי האבטחה של Firebase |
+| `install/index.html` | דף ההתקנה: כפתור באנדרואיד, הוראות קצרות באייפון |
 | `manifest.webmanifest`, `sw.js`, `icons/` | התקנה כאפליקציה בטלפון ועבודה בלי רשת |
 
 ## איפה התוכן
