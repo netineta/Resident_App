@@ -20,6 +20,7 @@
 | `firestore.rules`, `storage.rules` | כללי האבטחה של Firebase |
 | `install/index.html` | דף ההתקנה: כפתור באנדרואיד, הוראות קצרות באייפון |
 | `img/opening*.svg`, `tools/build-opening.py` | אנימציית הפתיחה (יום ולילה). מוצגת פעם אחת בכל פתיחה, ולחיצה מדלגת עליה |
+| `manifest-android.webmanifest` | הגדרות ההתקנה לאנדרואיד. `splash-blank` הוא אייקון ריק בכוונה: כך מסך הפתיחה של הטלפון לא מציג סמל סטטי לפני האנימציה |
 | `manifest.webmanifest`, `sw.js`, `icons/` | התקנה כאפליקציה בטלפון ועבודה בלי רשת |
 
 ## איפה התוכן

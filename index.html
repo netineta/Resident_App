@@ -8,6 +8,11 @@
 <meta name="theme-color" content="#BFE2F6">
 <meta name="color-scheme" content="only light">
 <link rel="manifest" href="manifest.webmanifest">
+<script>
+// Android draws its own opening screen from the large maskable icon. Its manifest gives a blank one there,
+// so only our animation is seen. The home screen icon stays the regular one.
+if (/Android/.test(navigator.userAgent)) document.querySelector('link[rel=manifest]').href = 'manifest-android.webmanifest';
+</script>
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -15,7 +20,7 @@
 <meta name="apple-mobile-web-app-title" content="מרכז הידע">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Assistant:wght@400;600;700&family=Heebo:wght@300;500;600;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Assistant:wght@400;600;700&family=Heebo:wght@300;500;600;800&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="css/app.css">
 <style>
 /* opening animation (img/opening.svg, built by tools/build-opening.py) */
