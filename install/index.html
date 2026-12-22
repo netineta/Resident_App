@@ -57,6 +57,9 @@ if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) lo
   var android = /Android/.test(ua);
   // Browsers that open inside another app (Facebook, Instagram, Gmail...) cannot install.
   var inApp = /FBAN|FBAV|Instagram|Line\/|; wv\)/.test(ua) || (ios && !/Safari\//.test(ua));
+  // Edge, Firefox, Opera and Brave on Android only add a shortcut with the browser's own small logo on it.
+  // Chrome installs a real app with a clean icon, so offer to continue there. ?here = the visitor stays in this browser.
+  var badge = android && !inApp && !/[?&]here/.test(location.search) && (/EdgA\/|Firefox\/|OPR\//.test(ua) || !!navigator.brave);
   var share = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></svg>';
   var url = location.origin + location.pathname;
 
@@ -88,6 +91,11 @@ if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) lo
     p.userChoice.then(function (r) { if (r.outcome === 'accepted') done(); });
   }
 
+  if (badge) {
+    show('<h2>כדי לקבל אייקון נקי</h2><p>בדפדפן הזה נוסף לאייקון סמל קטן של הדפדפן. בהתקנה דרך Chrome הוא לא מופיע.</p><a class="go" id="chrome">פתיחה ב-Chrome</a><a class="skip" href="?here" style="text-align:center">התקנה בדפדפן הזה בכל זאת</a>');
+    $('chrome').href = 'intent://' + location.host + location.pathname + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(url + '?here') + ';end';
+    return;
+  }
   addEventListener('appinstalled', done);
   if (ios || inApp || !android) manual(); else $('go').hidden = false;
   if (offer) $('go').hidden = false;
