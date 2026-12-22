@@ -19,6 +19,7 @@
 | `content/public.json` | תוכן גרסת ההדגמה (ללא מסמכים ופרטים פנימיים) |
 | `firestore.rules`, `storage.rules` | כללי האבטחה של Firebase |
 | `install/index.html` | דף ההתקנה: כפתור באנדרואיד, הוראות קצרות באייפון |
+| `img/opening*.svg`, `tools/build-opening.py` | אנימציית הפתיחה (יום ולילה). מוצגת פעם אחת בכל פתיחה, ולחיצה מדלגת עליה |
 | `manifest.webmanifest`, `sw.js`, `icons/` | התקנה כאפליקציה בטלפון ועבודה בלי רשת |
 
 ## איפה התוכן

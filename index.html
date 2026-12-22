@@ -17,8 +17,40 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Assistant:wght@400;600;700&family=Heebo:wght@300;500;600;800&display=swap">
 <link rel="stylesheet" href="css/app.css">
+<style>
+/* opening animation (img/opening.svg, built by tools/build-opening.py) */
+#splash{position:fixed;inset:0;z-index:999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:linear-gradient(#E1F1FB,#F2F8FC);color:#1F3350;text-align:center;transition:opacity .35s ease}
+#splash.night{background:linear-gradient(#0F1A38,#111B28);color:#F2F6FF}
+#splash.bye{opacity:0;pointer-events:none}
+#splash img{width:min(58vw,240px);height:auto;aspect-ratio:1;border-radius:24%;box-shadow:0 14px 40px rgba(31,51,80,.2)}
+#splash b{font:800 1.7rem/1.2 "Heebo","Arial Hebrew",Arial,sans-serif;animation:spT .7s .5s ease-out both}
+#splash span{font:600 1rem/1.4 "Assistant","Arial Hebrew",Arial,sans-serif;opacity:.75}
+@keyframes spT{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+</style>
 </head>
 <body>
+<script>
+// Opening animation: once per launch, not on refresh. A tap skips it.
+(function () {
+  try {
+    if (sessionStorage.getItem('myh:opened')) return;
+    sessionStorage.setItem('myh:opened', '1');
+  } catch (e) { return; }
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var night = false; try { night = localStorage.getItem('myh:night') === 'true'; } catch (e) {}
+  var s = document.createElement('div'), t0 = Date.now(), gone = false;
+  s.id = 'splash'; s.setAttribute('aria-hidden', 'true'); if (night) s.className = 'night';
+  s.innerHTML = '<img src="img/opening' + (night ? '-night' : '') + '.svg" alt=""><b>מרכז הידע למתמחה<br><span>פסיכיאטריה · כפר שאול</span></b>';
+  document.body.prepend(s);
+  function bye() { if (gone) return; gone = true; clearInterval(t); s.classList.add('bye'); setTimeout(function () { s.remove(); }, 400); }
+  s.onclick = bye;
+  // Leave when the first screen is ready (at least 1.9s, at most 4s).
+  var t = setInterval(function () {
+    var d = Date.now() - t0, a = document.getElementById('app');
+    if (d > 4000 || (d > 1900 && a && !a.querySelector('.spin'))) bye();
+  }, 80);
+})();
+</script>
 <div class="app" id="app" dir="rtl" lang="he"><div class="spin" aria-label="טוען"></div></div>
 
 <button id="mode" type="button" hidden></button>

@@ -29,7 +29,7 @@ if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) lo
 <link rel="stylesheet" href="../css/app.css">
 <style>
 .inst{max-width:420px;min-height:100vh;min-height:100svh;margin:0 auto;padding:32px 20px;display:flex;flex-direction:column;justify-content:center;gap:18px;text-align:center}
-.inst .logo{width:112px;height:112px;border-radius:26px;margin:0 auto;box-shadow:0 8px 24px rgba(31,51,80,.16)}
+.inst .logo{width:136px;height:136px;border-radius:32px;margin:0 auto;box-shadow:0 8px 24px rgba(31,51,80,.16)}
 .inst h1{font-family:"Heebo",var(--body);font-weight:800}
 .inst .go{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;border:0;border-radius:18px;padding:16px;background:#2672B2;color:#fff;font-weight:700;font-size:1.15rem;text-decoration:none}
 .inst .go:disabled{opacity:.6}
@@ -44,7 +44,7 @@ if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) lo
 </head>
 <body>
 <main class="inst">
-  <img class="logo" src="../icons/icon-192.png" alt="" width="112" height="112">
+  <img class="logo" src="../img/opening.svg" alt="" width="136" height="136">
   <div><h1>מרכז הידע למתמחה</h1><p class="muted" id="sub">התקנה בטלפון, בלי חנות אפליקציות</p></div>
   <button class="go" id="go" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span id="goT">התקנה</span></button>
   <section class="how" id="steps" aria-live="polite" hidden></section>
