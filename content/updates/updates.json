@@ -1398,5 +1398,151 @@
     ]
    }
   ]
+ },
+ {
+  "id": "2026-12-23-links-groups",
+  "t": "לימודים, קישורים וכלים: שתי כותרות מתקפלות, ומספרי הטלפון גם בתורנויות ובמיון",
+  "ops": [
+   {
+    "op": "group",
+    "area": "links",
+    "groups": [
+     {
+      "sec": {
+       "id": "s-study",
+       "t": "לימודים",
+       "fold": true
+      },
+      "subs": [
+       {
+        "sec": "s-21",
+        "find": "לימודי מתמחים",
+        "set": {
+         "t": "לימודי מתמחים במרכז",
+         "fold": true
+        }
+       },
+       {
+        "sec": "s-programs",
+        "find": "מסלולים ותוכניות",
+        "set": {
+         "t": "מסלולים ותוכניות למתמחים",
+         "fold": true
+        }
+       },
+       {
+        "sec": "s-24",
+        "item": "רשימת קריאה מומלצת",
+        "set": {
+         "flat": true
+        }
+       }
+      ]
+     },
+     {
+      "sec": {
+       "id": "s-medcat",
+       "t": "כלים ולינקים",
+       "fold": true
+      },
+      "items": [
+       {
+        "id": "i-phones",
+        "find": "מספרי טלפון פנימיים כפר שאול",
+        "new": {
+         "id": "i-phones",
+         "k": "s",
+         "t": "מספרי טלפון פנימיים כפר שאול"
+        },
+        "set": {
+         "ic": "phone"
+        }
+       },
+       {
+        "id": "i-zone",
+        "find": "מערכת לאיתור אזורי אשפוז פסיכיאטרי"
+       },
+       {
+        "id": "i-medcat",
+        "find": "מערכת להשוואת טיפול בתרופות פסיכיאטריות"
+       },
+       {
+        "id": "i-2a",
+        "find": "תחקור - כמעט ואירוע"
+       }
+      ],
+      "subs": [
+       {
+        "sec": "s-26",
+        "find": "עזרים לתרגום",
+        "set": {
+         "fold": true
+        }
+       }
+      ],
+      "absorb": [
+       {
+        "sec": "s-medcat"
+       },
+       {
+        "sec": "s-29"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "op": "sec",
+    "area": "call",
+    "add": {
+     "id": "s-phones-call",
+     "t": "",
+     "items": [
+      {
+       "id": "i-phones-call",
+       "k": "f",
+       "ref": "i-phones",
+       "t": "מספרי טלפון פנימיים כפר שאול",
+       "ic": "phone"
+      }
+     ]
+    }
+   },
+   {
+    "op": "order",
+    "area": "call",
+    "order": [
+     {
+      "sec": "s-phones-call"
+     }
+    ]
+   },
+   {
+    "op": "sec",
+    "area": "er",
+    "add": {
+     "id": "s-phones-er",
+     "t": "",
+     "items": [
+      {
+       "id": "i-phones-er",
+       "k": "f",
+       "ref": "i-phones",
+       "t": "מספרי טלפון פנימיים כפר שאול",
+       "ic": "phone"
+      }
+     ]
+    }
+   },
+   {
+    "op": "order",
+    "area": "er",
+    "order": [
+     {
+      "sec": "s-phones-er"
+     }
+    ]
+   }
+  ]
  }
 ]

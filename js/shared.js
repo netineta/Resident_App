@@ -4,7 +4,7 @@
 export function stripPublic(content) {
   const c = JSON.parse(JSON.stringify(content));
   const item = it => {
-    if (it.priv || it.k === 'f') return { id: it.id, k: it.k, t: it.t, locked: true, ...(it.hide ? { hide: true } : {}) };
+    if (it.priv || it.k === 'f') return { id: it.id, k: it.k, t: it.t, locked: true, ...(it.hide ? { hide: true } : {}), ...(it.ref ? { ref: it.ref } : {}), ...(it.ic ? { ic: it.ic } : {}) };
     if (it.privTel) { delete it.tel; delete it.telTxt; delete it.privTel; }
     return it;
   };
@@ -169,6 +169,30 @@ export function applyContentUpdate(content, u) {
       const picked = [];
       for (const sel of o.order) { let s = null; try { s = pickSec(a, sel, true); } catch (e) {} if (s && !picked.includes(s)) picked.push(s); }
       a.secs = [...picked, ...a.secs.filter(s => !picked.includes(s))];
+    } else if (o.op === 'group') {
+      // קיבוץ סעיפים של תחום תחת כותרות מתקפלות. לכל קבוצה: sec (הסעיף העליון), items (פריטים לפי הסדר: id, match,
+      // new אם לא נמצא, set), subs (סעיפים קיימים שהופכים לתת-סעיפים: sec / find / item, set, unset),
+      // ו-absorb (סעיפים שפריטיהם שנשארו עוברים לסוף הקבוצה). סעיפים שלא נזכרו נשארים אחרי הקבוצות, ושום פריט לא נמחק.
+      const words = t => String(t || '').replace(/[^א-תa-z0-9]/gi, ''), copy = v => JSON.parse(JSON.stringify(v));
+      const made = o.groups.map(g => {
+        const items = (g.items || []).map(n => {
+          const x = locate(a, n.id, n.find) || (n.match && secsOf(a).flatMap(s => (s.items || []).map(it => ({ s, it }))).find(y => n.match.some(ws => ws.every(w => words(y.it.t).includes(words(w))))));
+          if (x) x.s.items.splice(x.s.items.indexOf(x.it), 1);
+          const it = x ? x.it : n.new && copy(n.new);
+          return it && Object.assign(it, n.set || {});
+        }).filter(Boolean);
+        const sub = (g.subs || []).map(n => {
+          const s = pickSec(a, n, true); if (!s || !a.secs.includes(s)) return null;
+          a.secs.splice(a.secs.indexOf(s), 1); delete s.h; (n.unset || []).forEach(k => delete s[k]);
+          return Object.assign(s, copy(n.set || {}));
+        }).filter(Boolean);
+        for (const n of g.absorb || []) {
+          const s = pickSec(a, n, true); if (!s || !a.secs.includes(s)) continue;
+          a.secs.splice(a.secs.indexOf(s), 1); items.push(...(s.items || [])); sub.push(...(s.sub || []));
+        }
+        return { ...copy(g.sec), items, ...(sub.length ? { sub } : {}) };
+      });
+      a.secs = [...made, ...a.secs];
     } else if (o.op === 'append') {
       // טקסט שמתווסף לסוף של דף קיים (לפי מזהה, או לפי הכותרת גם אם היא כתובה מעט אחרת). אם הדף לא נמצא, נוצר הדף שב-else.
       const key = t => String(t || '').replace(/[^א-תa-z0-9]/gi, '');

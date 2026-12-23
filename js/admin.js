@@ -161,7 +161,8 @@ function itemEd(it, path, arr) {
      <details class="mdhelp"><summary>איך כותבים: כותרות, הדגשות, רשימות</summary><p class="muted"><b># כותרת</b> פס תכלת · <b>## כותרת</b> פס ירוק · <b>### כותרת</b> כותרת קטנה · <b>#+ כותרת</b> חלק שנפתח בלחיצה · <b>- טקסט</b> תבליט (שני רווחים לפני המקף: תת-תבליט) · <b>1. טקסט</b> מספור · <b>**מודגש**</b> · <b>++קו תחתון++</b> · <b>!!אדום!!</b> · <b>&gt; טקסט</b> מסגרת תכלת · <b>=== כותרת</b> כרטיס הערות נפרד מתחת למסמך. שורה ריקה מפרידה בין פסקאות.</p></details>
      <div class="bar2"><button class="sm" type="button" data-pv="${path}">תצוגה מקדימה</button></div><div class="mdpv" data-pvbox="${path}" hidden></div>`;
   if (it.k === 'r') fields = it.ref ? `<p class="muted">אותו דף כמו <span dir="ltr">${esc(it.ref)}</span>. את הטקסט עורכים שם.</p>` : `<p class="muted">מזהה הדף: <span dir="ltr">${esc(it.id)}</span></p>${textEd}`;
-  if (it.k === 'f') {
+  if (it.k === 'f' && it.ref) fields = `<p class="muted">אותו מסמך כמו <span dir="ltr">${esc(it.ref)}</span>. את התוכן עורכים שם.</p>`;
+  else if (it.k === 'f') {
     const n = (it.pages || []).length;
     fields = `${textEd}
      <p class="muted">מזהה המסמך: <span dir="ltr">${esc(it.key || '')}</span> · ${n ? n + ' עמודים' : 'עדיין לא הועלה'}</p>
