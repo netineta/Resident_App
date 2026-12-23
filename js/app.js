@@ -349,6 +349,12 @@ function renderMd(it, pages) {
   <button class="ghost orig backbot" id="bk2" type="button">חזרה ל${a ? esc(a.t) : 'תפריט'}</button>`;
   $('bk').onclick = back; $('bk2').onclick = back;
   const o = $('orig'); if (o) o.onclick = () => go({ name: 'doc', id: view.id, orig: true });
+  // pictures inside the text ("![...](doc:x.jpg)"): loaded from the documents store; a tap opens the zoomable original
+  app.querySelectorAll('.mdimg').forEach(b => {
+    const im = b.querySelector('img');
+    FB.docUrl(im.dataset.p).then(u => { im.src = u; }).catch(() => b.replaceWith(Object.assign(document.createElement('p'), { className: 'err', textContent: 'לא הצלחתי לטעון את התמונה. בדקו את החיבור ונסו שוב.' })));
+    b.onclick = () => go({ name: 'doc', id: view.id, orig: true });
+  });
   bindShare();
 }
 

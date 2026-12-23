@@ -97,6 +97,11 @@ function blocks(lines) {
       out += `<div class="share-row"><button class="share" type="button" data-f="${esc(m[1])}" data-t="${esc(t)}">שליחה / שיתוף</button><a class="share-open" href="${esc(m[1])}" target="_blank" rel="noopener">פתיחה להדפסה</a>${m[3] ? `<a class="share-open" href="${esc(m[3])}" download="${esc((t || 'טמפלייט') + '.docx')}">עריכה ב-Word</a>` : ''}</div>`;
       i++; continue;
     }
+    // "![תיאור](doc:name.jpg)": a picture from the page's own scans, shown in the page. Tapping it opens the zoomable original.
+    if ((m = /^!\[([^\]]*)\]\(doc:([\w.-]+)\)\s*$/.exec(l))) {
+      out += `<button class="mdimg" type="button" data-orig="1" aria-label="${esc(m[1] || 'תמונה')}, לחיצה להגדלה"><img data-p="${esc(m[2])}" alt="${esc(m[1])}"></button>`;
+      i++; continue;
+    }
     if (/^>/.test(l)) {
       const q = []; while (i < lines.length && /^>/.test(lines[i])) q.push(lines[i++].replace(/^> ?/, ''));
       out += `<div class="mdbox">${blocks(q)}</div>`; continue;

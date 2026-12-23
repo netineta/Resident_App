@@ -338,6 +338,8 @@ body:has(#app[data-tint]) #mode{top:calc(env(safe-area-inset-top,0px) + 30px);le
 .tgrid.merged tbody tr:nth-child(even) td{background:none}
 .tgrid.merged tr.alt td{background:color-mix(in srgb,var(--sb,#eef5fb) 35%,transparent)}
 .tgrid.merged tr.grp td{border-top:2px solid color-mix(in srgb,var(--st,var(--blue)) 30%,var(--line))}
+.mdimg{display:block;width:100%;padding:0;border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden;cursor:zoom-in;min-height:120px}
+.mdimg img{display:block;width:100%;height:auto}
 .tgrid.merged td:first-child{white-space:normal;font-weight:inherit}
 .tgrid.merged td.c0{white-space:nowrap;font-weight:700;color:var(--st,var(--blue))}
 .share-row{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0}
