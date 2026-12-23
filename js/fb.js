@@ -72,6 +72,23 @@ export async function requestAccess(user) {
   });
 }
 
+// הודעה מהכרטיס "יש לך משהו להוסיף?". who: המשתמש, רק אם אישר שיחזרו אליו.
+export async function sendFeedback(kind, text, who) {
+  const m = await fb();
+  const { collection, addDoc, serverTimestamp } = m.fsM;
+  await addDoc(collection(m.db, 'feedback'), {
+    kind, text, at: serverTimestamp(),
+    ...(who ? { email: who.email, ...(who.displayName ? { name: who.displayName.slice(0, 120) } : {}) } : {}),
+  });
+}
+// מנהלת בלבד: כל ההודעות, מהחדשה לישנה
+export async function listFeedback() {
+  const m = await fb();
+  const { collection, getDocs } = m.fsM;
+  const s = await getDocs(collection(m.db, 'feedback'));
+  return s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.at?.seconds || 0) - (a.at?.seconds || 0));
+}
+
 async function readJsonDoc(id) {
   const m = await fb();
   const { doc, getDoc } = m.fsM;

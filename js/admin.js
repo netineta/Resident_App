@@ -1,5 +1,6 @@
 // דף הניהול: אישור מתמחים, עריכת תוכן, העלאת מסמכים, ייבוא וגיבוי.
 import * as FB from './fb.js';
+import { FIREBASE_CONFIG } from './config.js';
 import { stripPublic, esc, newId, TINTS, KINDS, pendingUpdates, applyContentUpdate } from './shared.js';
 import { mdHtml, parseMdFile } from './md.js';
 
@@ -9,7 +10,7 @@ let M = null;           // firebase modules
 let W = null;           // working copy of the full content
 let TX = {};            // document text for search
 let dirty = false, txDirty = false;
-const TAB_KEYS = ['users', 'content', 'questions', 'import', 'advanced'];
+const TAB_KEYS = ['users', 'feedback', 'content', 'questions', 'import', 'advanced'];
 const hashTab = () => { const h = decodeURIComponent(location.hash.slice(1)); return TAB_KEYS.includes(h) ? h : null; };
 let tab = hashTab() || 'users';   // the open tab is kept in the address (#users etc.) so a refresh stays put
 let firstRun = false;
@@ -58,16 +59,17 @@ async function boot() {
 }
 
 function render() {
-  const T = { users: 'מתמחים', content: 'תוכן', questions: 'שאלות יומיות', import: 'ייבוא וגיבוי', advanced: 'עריכה מתקדמת' };
+  const T = { users: 'מתמחים', feedback: 'הודעות', content: 'תוכן', questions: 'שאלות יומיות', import: 'ייבוא וגיבוי', advanced: 'עריכה מתקדמת' };
   app.innerHTML = `<div class="top"><a class="back" href="./">לאתר</a><h1 class="small">ניהול מרכז הידע</h1></div>
    <nav class="tabs">${Object.entries(T).map(([k, v]) => `<button class="tab ${tab === k ? 'on' : ''}" data-t="${k}" type="button">${v}</button>`).join('')}</nav>
    ${firstRun && tab !== 'import' ? '<p class="muted">התוכן המלא עוד לא נשמר במסד הנתונים. אפשר לייבא אותו בלשונית "ייבוא וגיבוי".</p>' : ''}
    <div id="updBox"></div>
    <div id="pane" class="sec"></div>`;
   app.querySelectorAll('.tab').forEach(b => b.onclick = () => { tab = b.dataset.t; history.replaceState(null, '', '#' + tab); render(); });
-  ({ users: paneUsers, content: paneContent, questions: paneQuestions, import: paneImport, advanced: paneAdvanced }[tab])();
+  ({ users: paneUsers, feedback: paneFeedback, content: paneContent, questions: paneQuestions, import: paneImport, advanced: paneAdvanced }[tab])();
   setDirty(dirty);
   renderUpdates();
+  if (tab !== 'feedback') FB.listFeedback().then(countFeedback).catch(() => {});
 }
 
 /* ---------- content updates that ship with the site: one tap adds them to the saved content ---------- */
@@ -135,6 +137,57 @@ async function paneUsers() {
     if (!confirm('להפוך את ' + em + ' למנהל/ת? מנהלים יכולים לערוך הכול.')) return;
     await setDoc(doc(M.db, 'admins', em), { at: serverTimestamp() }); paneUsers();
   };
+}
+
+/* ---------- messages from residents ("יש לי משהו להוסיף") ---------- */
+const FBKIND = { idea: 'רעיון או תוספת', error: 'טעות בתוכן', bug: 'תקלה' };
+function countFeedback(list) {
+  const n = list.filter(x => !x.done).length, b = app.querySelector('.tab[data-t=feedback]');
+  if (b) b.textContent = 'הודעות' + (n ? ` (${n})` : '');
+}
+async function paneFeedback() {
+  const p = $('pane');
+  p.innerHTML = '<div class="spin"></div>';
+  let list;
+  try { list = await FB.listFeedback(); } catch (e) {
+    if (tab !== 'feedback') return;
+    if (e.code !== 'permission-denied') { p.innerHTML = `<p class="err">לא הצלחתי לטעון את ההודעות (${esc(e.code || e.message)}). נסי לרענן.</p>`; return; }
+    p.innerHTML = `<section class="card2"><h2>הגדרה חד־פעמית</h2>
+      <p>כדי שמתמחים יוכלו לשלוח הודעות, צריך לעדכן פעם אחת את כללי האבטחה ב-Firebase:</p>
+      <ol style="margin:0;padding-inline-start:22px;display:flex;flex-direction:column;gap:6px"><li>ללחוץ כאן על "העתקת הכללים".</li><li>לפתוח את מסך הכללים ב-Firebase.</li><li>למחוק את כל מה שכתוב שם, להדביק, וללחוץ Publish.</li><li>לחזור לכאן אחרי כדקה וללחוץ "בדיקה".</li></ol>
+      <div class="bar2"><button class="btn" id="rlCopy" type="button">העתקת הכללים</button><a class="ghost" target="_blank" rel="noopener" href="https://console.firebase.google.com/project/${esc(FIREBASE_CONFIG.projectId)}/firestore/rules">פתיחת Firebase</a><button class="ghost" id="rlChk" type="button">בדיקה</button></div><span class="prog" id="rlMsg"></span></section>`;
+    let rules = ''; fetch('firestore.rules', { cache: 'no-cache' }).then(r => r.ok ? r.text() : '').then(t => { rules = t; });
+    $('rlCopy').onclick = async () => {
+      try { if (!rules) throw 0; await navigator.clipboard.writeText(rules); $('rlMsg').textContent = 'הכללים הועתקו.'; }
+      catch (x) { $('rlMsg').textContent = 'ההעתקה לא הצליחה. נסי שוב בעוד רגע.'; }
+    };
+    $('rlChk').onclick = paneFeedback;
+    return;
+  }
+  if (tab !== 'feedback') return;
+  countFeedback(list);
+  const { doc, updateDoc, deleteDoc } = M.fsM;
+  const when = x => x.at ? new Date(x.at.seconds * 1000).toLocaleString('he-IL', { dateStyle: 'medium', timeStyle: 'short' }) : '';
+  const row = x => `<div class="ur"><div style="flex:1 1 240px;min-width:0"><b>${esc(FBKIND[x.kind] || '')}</b> <span class="muted">${esc(when(x))}</span>
+     <p style="margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere">${esc(x.text)}</p>
+     <span class="muted">${x.email ? `${esc(x.name || '')} <a dir="ltr" href="mailto:${encodeURIComponent(x.email)}">${esc(x.email)}</a>` : 'נשלח בלי שם'}</span></div>
+     <span class="bar2"><button class="sm ${x.done ? '' : 'pri'}" data-done="${esc(x.id)}" type="button">${x.done ? 'החזרה לחדשות' : 'טופל'}</button><button class="sm dan" data-fdel="${esc(x.id)}" type="button">מחיקה</button></span></div>`;
+  const fresh = list.filter(x => !x.done), old = list.filter(x => x.done);
+  p.innerHTML = `<section class="card2"><h2>הכרטיס במסך הבית</h2>
+     <p>${W.feedback ? 'הכרטיס "יש לך משהו להוסיף?" מוצג למתמחים מחוברים.' : 'הכול מוכן, והכרטיס "יש לך משהו להוסיף?" עוד לא מוצג למתמחים.'}</p>
+     <div class="bar2"><button class="${W.feedback ? 'ghost' : 'btn'}" id="fbTog" type="button">${W.feedback ? 'הסתרת הכרטיס' : 'הצגת הכרטיס למתמחים'}</button><span class="prog" id="fbMsg"></span></div></section>
+   <section class="card2"><h2>הודעות חדשות (${fresh.length})</h2>${fresh.map(row).join('') || '<p class="muted">אין הודעות חדשות.</p>'}</section>
+   ${old.length ? `<details class="ed"><summary>הודעות שטופלו (${old.length})</summary><div class="in">${old.map(row).join('')}</div></details>` : ''}`;
+  $('fbTog').onclick = async () => {
+    if (firstRun) { $('fbMsg').textContent = 'קודם צריך לייבא את התוכן המלא.'; return; }
+    if (dirty) { $('fbMsg').textContent = 'יש שינויים שלא נשמרו. שמרי אותם קודם.'; return; }
+    const was = W.feedback; $('fbTog').disabled = true; $('fbMsg').textContent = 'שומר…';
+    try { if (was) delete W.feedback; else W.feedback = true; await save(); paneFeedback(); }
+    catch (e) { if (was) W.feedback = was; else delete W.feedback; $('fbTog').disabled = false; $('fbMsg').textContent = 'השמירה נכשלה: ' + (e.code || e.message); }
+  };
+  const act = (b, f) => { b.disabled = true; f().then(paneFeedback).catch(e => { b.disabled = false; alert('הפעולה לא הצליחה: ' + (e.code || e.message)); }); };
+  p.querySelectorAll('[data-done]').forEach(b => b.onclick = () => act(b, () => updateDoc(doc(M.db, 'feedback', b.dataset.done), { done: !list.find(x => x.id === b.dataset.done).done })));
+  p.querySelectorAll('[data-fdel]').forEach(b => b.onclick = () => { if (confirm('למחוק את ההודעה?')) act(b, () => deleteDoc(doc(M.db, 'feedback', b.dataset.fdel))); });
 }
 
 /* ---------- content editor ---------- */

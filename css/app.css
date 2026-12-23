@@ -490,3 +490,30 @@ button.item.file>small,.cklink small{display:none}
 /* a quiet star in the header of the "כוכבים" page (item icon: star) */
 #app.reading .top{position:relative}
 .top .stardeco{position:absolute;inset-inline-end:14px;bottom:8px;width:44px;height:44px;fill:none;stroke:var(--st);stroke-width:1.3;stroke-linejoin:round;opacity:.5;transform:rotate(-10deg);pointer-events:none}
+
+/* ---- "יש לך משהו להוסיף?": the card under the residency roadmap, and its form ---- */
+.fbcard{display:flex;align-items:center;gap:12px;background:var(--sun-soft);border-radius:22px;padding:16px}
+.fbcard .fbi{flex:none;width:46px;height:46px;box-sizing:border-box;padding:11px;border-radius:50%;background:var(--surface);fill:none;stroke:#A56A0C;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.fbcard div{flex:1;min-width:0;line-height:1.35}
+.fbcard h2{margin:0;font-family:"Heebo","Assistant",Arial,sans-serif;font-size:1.05rem;font-weight:600}
+.fbcard p{margin:2px 0 0;font-size:.9rem;color:var(--muted)}
+.fbcard button{flex:none;min-height:44px;padding:0 16px;border:0;border-radius:22px;background:var(--surface);color:var(--ink);font:inherit;font-weight:700}
+.fbsheet .panel{text-align:start;display:flex;flex-direction:column;gap:14px;max-height:94dvh;overflow:auto}
+.fbtop{display:flex;justify-content:space-between;align-items:center}
+.fbsheet h2{margin:0;font-family:"Heebo","Assistant",Arial,sans-serif;font-size:1.3rem;font-weight:600}
+.fbx{min-height:44px;border:0;background:none;color:var(--muted);font:inherit;font-weight:600}
+.fbk{display:flex;flex-wrap:wrap;gap:7px}
+.fbk button{min-height:46px;padding:0 11px;font-size:.95rem;border:2px solid var(--line);border-radius:23px;background:var(--surface);color:var(--ink);font-family:inherit;font-weight:700}
+.fbk button.on{border-color:var(--blue);background:var(--sky-soft)}
+.fbl{display:flex;flex-direction:column;gap:6px;font-weight:600}
+.fbl textarea{box-sizing:border-box;width:100%;border:2px solid var(--line);border-radius:16px;padding:12px 14px;font:inherit;font-size:1rem;font-weight:400;background:var(--surface);color:var(--ink);resize:vertical}
+.fbc{display:flex;gap:10px;align-items:flex-start}
+.fbc input{flex:none;width:22px;height:22px;margin:2px 0 0;accent-color:var(--blue)}
+.fbc small{display:block;color:var(--muted);font-size:.88rem;line-height:1.35}
+.fbn{margin:0;background:var(--sun-soft);border-radius:14px;padding:10px 14px;font-size:.94rem}
+.fbs{min-height:52px;border-radius:16px;font-size:1.1rem}
+.fbok{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;padding:16px 0}
+.fbok i{display:grid;place-items:center;width:60px;height:60px;border-radius:50%;background:var(--green-soft);color:#456F26;font-style:normal;font-size:1.8rem;font-weight:700}
+.fbok p{margin:0;color:var(--muted)}
+:root[data-mode="night"] .fbcard .fbi{stroke:#F2C46B}
+:root[data-mode="night"] .fbok i{color:#CBE6AF}
