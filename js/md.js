@@ -48,15 +48,13 @@ function tableHtml(rows) {
   const up = (r, i) => body[r][i] === '^' && r > 0;
   if (GRID) {
     const merged = body.some((_, r) => head.some((_, i) => up(r, i)));
-    let grp = -1;
     const rowsHtml = body.map((row, r) => {
-      if (!up(r, 0)) grp++;
       const tds = head.map((_, i) => {
         if (up(r, i)) return '';
         let n = 1; while (r + n < body.length && up(r + n, i)) n++;
         return `<td${merged && !i ? ' class="c0"' : ''}${n > 1 ? ` rowspan="${n}"` : ''}>${inline(row[i] || '')}</td>`;
       }).join('');
-      const cls = merged ? [r && !up(r, 0) ? 'grp' : '', grp % 2 ? 'alt' : ''].filter(Boolean).join(' ') : '';
+      const cls = merged && r && !up(r, 0) ? 'grp' : '';
       return `<tr${cls ? ` class="${cls}"` : ''}>${tds}</tr>`;
     }).join('');
     return `<div class="tgrid-wrap"><table class="tgrid${merged ? ' merged' : ''}"><thead><tr>${head.map(h => `<th>${inline(h)}</th>`).join('')}</tr></thead><tbody>${rowsHtml}</tbody></table></div>`;

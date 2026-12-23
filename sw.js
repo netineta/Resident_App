@@ -1,6 +1,6 @@
 // Service worker: keeps the site's own files (not the documents) available offline.
 // Network first, so updates show at once; the cached copy is used only when offline.
-const CACHE = 'myh-v39';
+const CACHE = 'myh-v40';
 const SHELL = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/fb.js', 'js/shared.js', 'js/md.js', 'js/config.js', 'content/public.json', 'img/banner.jpg', 'img/banner-night.svg', 'img/opening.svg', 'img/opening-night.svg', 'icons/icon-192.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {})); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))); self.clients.claim(); });
