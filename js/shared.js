@@ -125,7 +125,7 @@ export function applyContentUpdate(content, u) {
         x.s.items.splice(x.i + 1, 0, item);
       } else {
         const s = secOf(a, o);
-        (s.items = s.items || []).push(item);
+        s.items = s.items || []; if (o.first) s.items.unshift(item); else s.items.push(item);   // first: בראש הסעיף
       }
     } else if (o.op === 'layout') {
       // A new inner order for one section (find / sec). Items are found anywhere inside it by id, or by words in the title
