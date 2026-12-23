@@ -44,7 +44,24 @@ let GRID = false;
 function tableHtml(rows) {
   const cells = rows.map(r => r.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim())).filter(r => !r.every(c => /^:?-+:?$/.test(c)));
   const [head, ...body] = cells;
-  if (GRID) return `<div class="tgrid-wrap"><table class="tgrid"><thead><tr>${head.map(h => `<th>${inline(h)}</th>`).join('')}</tr></thead><tbody>${body.map(r => `<tr>${head.map((_, i) => `<td>${inline(r[i] || '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  // "^" alone in a cell joins it to the cell above (one tall cell, e.g. a day with several activities).
+  const up = (r, i) => body[r][i] === '^' && r > 0;
+  if (GRID) {
+    const merged = body.some((_, r) => head.some((_, i) => up(r, i)));
+    let grp = -1;
+    const rowsHtml = body.map((row, r) => {
+      if (!up(r, 0)) grp++;
+      const tds = head.map((_, i) => {
+        if (up(r, i)) return '';
+        let n = 1; while (r + n < body.length && up(r + n, i)) n++;
+        return `<td${merged && !i ? ' class="c0"' : ''}${n > 1 ? ` rowspan="${n}"` : ''}>${inline(row[i] || '')}</td>`;
+      }).join('');
+      const cls = merged ? [r && !up(r, 0) ? 'grp' : '', grp % 2 ? 'alt' : ''].filter(Boolean).join(' ') : '';
+      return `<tr${cls ? ` class="${cls}"` : ''}>${tds}</tr>`;
+    }).join('');
+    return `<div class="tgrid-wrap"><table class="tgrid${merged ? ' merged' : ''}"><thead><tr>${head.map(h => `<th>${inline(h)}</th>`).join('')}</tr></thead><tbody>${rowsHtml}</tbody></table></div>`;
+  }
+  body.forEach((row, r) => row.forEach((c, i) => { if (up(r, i)) row[i] = body[r - 1][i]; }));
   return `<div class="trows">${body.map(r => `<dl class="trow">${r.map((c, i) => `<div class="${i ? '' : 'first'}"><dt>${inline(head[i] || '')}</dt><dd>${inline(c)}</dd></div>`).join('')}</dl>`).join('')}</div>`;
 }
 const band = (cls, t) => {

@@ -335,6 +335,11 @@ body:has(#app[data-tint]) #mode{top:calc(env(safe-area-inset-top,0px) + 30px);le
 .tgrid td{padding:7px 5px;border-top:1px solid var(--line);vertical-align:top}
 .tgrid tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--sb,#eef5fb) 35%,transparent)}
 .tgrid td:first-child{white-space:nowrap;font-weight:600}
+.tgrid.merged tbody tr:nth-child(even) td{background:none}
+.tgrid.merged tr.alt td{background:color-mix(in srgb,var(--sb,#eef5fb) 35%,transparent)}
+.tgrid.merged tr.grp td{border-top:2px solid color-mix(in srgb,var(--st,var(--blue)) 30%,var(--line))}
+.tgrid.merged td:first-child{white-space:normal;font-weight:inherit}
+.tgrid.merged td.c0{white-space:nowrap;font-weight:700;color:var(--st,var(--blue))}
 .share-row{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0}
 .paper .share-row .share,.paper .share-row .share-open{flex:1 1 104px;min-height:44px;border-radius:14px;padding:10px 12px;font:inherit;font-weight:600;white-space:nowrap;text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center}
 .paper .share-row .share{background:var(--st,var(--blue));color:#fff;border:0;cursor:pointer}
