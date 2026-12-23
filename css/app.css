@@ -486,3 +486,7 @@ button.item.file>small,.cklink small{display:none}
 #app .item.offsrc{background:color-mix(in srgb,var(--sb,#eef5fb) 70%,var(--surface));border-color:color-mix(in srgb,var(--st,var(--blue)) 28%,var(--line))}
 #app .item.offsrc>span{display:flex;flex-direction:column;gap:2px;font-weight:600}
 #app .item.offsrc em{font-style:normal;font-weight:400;font-size:.85rem;color:var(--muted)}
+
+/* a quiet star in the header of the "כוכבים" page (item icon: star) */
+#app.reading .top{position:relative}
+.top .stardeco{position:absolute;inset-inline-end:14px;bottom:8px;width:44px;height:44px;fill:none;stroke:var(--st);stroke-width:1.3;stroke-linejoin:round;opacity:.5;transform:rotate(-10deg);pointer-events:none}
