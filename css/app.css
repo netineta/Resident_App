@@ -341,7 +341,7 @@ body:has(#app[data-tint]) #mode{top:calc(env(safe-area-inset-top,0px) + 30px);le
 .mdimg img{display:block;width:100%;height:auto}
 .tgrid.merged td:first-child{white-space:normal;font-weight:inherit}
 .tgrid.merged th:first-child{text-align:center}
-.tgrid.merged td.c0{white-space:nowrap;font-weight:700;color:var(--st,var(--blue));text-align:center;vertical-align:middle}
+.tgrid.merged td.c0{white-space:normal;width:1%;font-weight:700;color:var(--st,var(--blue));text-align:center;vertical-align:middle}
 .share-row{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0}
 .paper .share-row .share,.paper .share-row .share-open{flex:1 1 104px;min-height:44px;border-radius:14px;padding:10px 12px;font:inherit;font-weight:600;white-space:nowrap;text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center}
 .paper .share-row .share{background:var(--st,var(--blue));color:#fff;border:0;cursor:pointer}
