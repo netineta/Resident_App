@@ -342,11 +342,14 @@ function renderMd(it, pages) {
   // a page listed in two areas takes the colour of the area it was opened from
   const from = [...stack].reverse().find(v => v.name === 'area'), a = (from && C.areas.find(x => x.id === from.id && areaHas(x, view.id))) || areaOf(view.id); if (a) app.dataset.tint = a.tint;
   app.classList.add('reading');
+  // The phone list opens with all its groups closed, so the whole list of groups fits on the screen. A tap opens one.
+  const closed = it.id === 'i-phones', md = closed && !/^(#\+|##|#!|#)\s/m.test(it.md) ? it.md.replace(/^###\s/gm, '## ') : it.md;
   app.innerHTML = `<div class="top"><button class="back" id="bk">חזרה</button>${a ? areaChip(a.id) : ''}<h1 class="small">${a ? `<em class="crumb">${esc(a.t)}</em>` : ''}<span>${esc(it.t)}</span>${it.sub ? `<small>${esc(it.sub)}</small>` : ''}</h1>${it.ic === 'star' ? svg(ICON.star, 'stardeco') : ''}</div>
   ${it.src && /^https:/.test(it.src.u) ? `<a class="item file offsrc" href="${esc(it.src.u)}" target="_blank" rel="noopener">${ti('r')}<span><em>חוזר רשמי</em>${esc(it.src.t)}</span><small>קישור חיצוני</small></a>` : ''}
-  ${mdHtml(it.md, { grid: it.tv === 'grid' })}
+  ${mdHtml(md, { grid: it.tv === 'grid' })}
   ${pages.length ? '<button class="ghost orig" id="orig" type="button">צפייה במסמך המקורי</button>' : ''}
   <button class="ghost orig backbot" id="bk2" type="button">חזרה ל${a ? esc(a.t) : 'תפריט'}</button>`;
+  if (closed) app.querySelectorAll('details.bandd').forEach(d => { d.open = false; });
   $('bk').onclick = back; $('bk2').onclick = back;
   const o = $('orig'); if (o) o.onclick = () => go({ name: 'doc', id: view.id, orig: true });
   // pictures inside the text ("![...](doc:x.jpg)"): loaded from the documents store; a tap opens the zoomable original
