@@ -525,3 +525,21 @@ button.item.file>small,.cklink small{display:none}
 .fbok p{margin:0;color:var(--muted)}
 :root[data-mode="night"] .fbcard .fbi{stroke:#F2C46B}
 :root[data-mode="night"] .fbok i{color:#CBE6AF}
+
+/* medicines, one per row ("% Name | brands | dose | IM | short line"). The "i" opens the details */
+.dgs{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.dg+.dg{border-top:1px solid var(--line)}
+.dg>summary,.dg-h{display:grid;grid-template-columns:minmax(min-content,1fr) fit-content(8.6em) 24px;align-items:center;gap:2px 7px;padding:9px 10px;min-height:48px}
+.dg>summary{list-style:none;cursor:pointer}
+.dg>summary::-webkit-details-marker{display:none}
+.dg-t{display:flex;flex-direction:column;align-items:flex-start;min-width:0}
+.dg-n{display:flex;flex-wrap:wrap;align-items:center;gap:3px 6px}
+.dg-n b{text-align:right;font-weight:800;font-size:1rem;overflow-wrap:normal;word-break:normal;line-height:1.3}
+.dg-b{color:var(--muted);font-size:.84rem;line-height:1.3;text-align:right}
+.dg-d{font-weight:600;font-size:.95rem;text-align:end;max-width:9.5em;line-height:1.3}
+.dg-s{grid-column:1/-1;grid-row:2;color:var(--muted);font-size:.84rem;line-height:1.4}
+.dg-i{width:24px;height:24px;border-radius:50%;border:2px solid var(--st,var(--blue));color:var(--st,var(--blue));display:grid;place-items:center;font:700 .82rem/1 Georgia,serif;grid-column:3;grid-row:1}
+.dg[open]>summary .dg-i{background:var(--st,var(--blue));color:var(--surface)}
+.dg-m{padding:10px 14px 12px;background:color-mix(in srgb,var(--sb,#eef5fb) 40%,transparent);display:flex;flex-direction:column;gap:8px;font-size:.95rem}
+.rt{font-size:.74rem;font-weight:800;line-height:1;padding:4px 7px;border-radius:7px;border:1.5px solid var(--st,var(--blue));color:var(--st,var(--blue))}
+.rt.im{background:var(--st,var(--blue));color:var(--surface)}

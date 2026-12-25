@@ -104,6 +104,19 @@ function blocks(lines) {
       const q = []; while (i < lines.length && /^>/.test(lines[i])) q.push(lines[i++].replace(/^> ?/, ''));
       out += `<div class="mdbox">${blocks(q)}</div>`; continue;
     }
+    // "% Name | brands | dose | IM, IV | short line": one medicine per row. Lines after it that start with a space
+    // are details, and open on tap. Rows that follow each other form one list.
+    if (/^%\s/.test(l)) {
+      let rows = '';
+      while (i < lines.length && /^%\s/.test(lines[i])) {
+        const [name, brand, dose, route, sub] = lines[i++].slice(1).split('|').map(x => x.trim()), more = [];
+        while (i < lines.length && /^\s+\S/.test(lines[i])) more.push(lines[i++].replace(/^ {1,2}/, ''));
+        const tags = (route || '').split(',').map(x => x.trim()).filter(Boolean).map(x => `<span class="rt${/^IM/.test(x) ? ' im' : ''}" dir="ltr">${esc(x)}</span>`).join('');
+        const head = `<span class="dg-t"><span class="dg-n"><b dir="ltr">${esc(name)}</b>${tags}</span>${brand ? `<span class="dg-b" dir="ltr">(${esc(brand)})</span>` : ''}</span><span class="dg-d">${inline(dose || '')}</span>${sub ? `<span class="dg-s">${inline(sub)}</span>` : ''}`;
+        rows += more.length ? `<details class="dg"><summary>${head}<span class="dg-i" aria-hidden="true">i</span></summary><div class="dg-m">${blocks(more)}</div></details>` : `<div class="dg"><div class="dg-h">${head}</div></div>`;
+      }
+      out += `<div class="dgs">${rows}</div>`; continue;
+    }
     if (/^\s*\|/.test(l)) {
       const t = []; while (i < lines.length && /^\s*\|/.test(lines[i])) t.push(lines[i++]);
       out += tableHtml(t); continue;
@@ -122,7 +135,7 @@ function blocks(lines) {
       out += listHtml(root); continue;
     }
     const p = [];
-    while (i < lines.length && lines[i].trim() && !/^(#|>|@\s|\s*\||---+\s*$)/.test(lines[i]) && !(ITEM.test(lines[i]))) p.push(lines[i++]);
+    while (i < lines.length && lines[i].trim() && !/^(#|>|@\s|%\s|\s*\||---+\s*$)/.test(lines[i]) && !(ITEM.test(lines[i]))) p.push(lines[i++]);
     out += `<p>${(p.length ? p : [lines[i++]]).map(inline).join('<br>')}</p>`;
   }
   return out;
@@ -148,4 +161,4 @@ export function parseMdFile(raw) {
   return { title: meta['כותרת'] || '', sub: meta['תת-כותרת'] || '', area: meta['תחום'] || '', sec: meta['סעיף'] ? meta['סעיף'].split('>').map(x => x.trim()) : [], md: (m ? m[2] : s).trim() };
 }
 
-export const mdPlain = t => String(t || '').replace(/\[([^\[\]]+)\]\(https?:[^\s()]+\)/g, '$1').replace(/\*\*|\+\+|!!|\/\//g, '').replace(/^@\s.*$/gm, '').replace(/^[#>=!+|\s-]+/gm, '').replace(/\|/g, ' ');
+export const mdPlain = t => String(t || '').replace(/\[([^\[\]]+)\]\(https?:[^\s()]+\)/g, '$1').replace(/\*\*|\+\+|!!|\/\//g, '').replace(/^@\s.*$/gm, '').replace(/^[#>=!+|%\s-]+/gm, '').replace(/\|/g, ' ');
