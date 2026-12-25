@@ -200,6 +200,25 @@ export function applyContentUpdate(content, u) {
         return { ...copy(g.sec), items, ...(sub.length ? { sub } : {}) };
       });
       a.secs = [...made, ...a.secs];
+    } else if (o.op === 'prepend') {
+      // קטע שנכנס בראש של דף קיים. קטע שכבר נמצא בדף לא מתווסף שוב.
+      const x = locate(a, o.id, o.find) || secsOf(a).flatMap(s => (s.items || []).map(it => ({ it }))).find(y => (o.match || []).some(ws => ws.every(w => y.it.t.includes(w))));
+      if (!x || !x.it.md) throw new Error('הדף "' + (o.find || o.id) + '" לא נמצא');
+      if (!x.it.md.includes(o.md.trim())) x.it.md = o.md.trim() + '\n\n' + x.it.md.replace(/^\s+/, '');
+    } else if (o.op === 'insert') {
+      // שורות שנכנסות באמצע דף קיים, אחרי הקטע שבו מופיע הביטוי הראשון מתוך near שנמצא. אם אף ביטוי לא נמצא, הן מתווספות לסוף.
+      const x = locate(a, o.id, o.find) || secsOf(a).flatMap(s => (s.items || []).map(it => ({ it }))).find(y => (o.match || []).some(ws => ws.every(w => y.it.t.includes(w))));
+      if (!x || !x.it.md) throw new Error('הדף "' + (o.find || o.id) + '" לא נמצא');
+      const add = o.lines.filter(l => !x.it.md.includes(l)); if (!add.length) continue;
+      const L = x.it.md.split('\n'), at = (o.near || []).map(n => L.findIndex(l => l.includes(n))).find(i => i >= 0);
+      if (at == null) { x.it.md = x.it.md.replace(/\s+$/, '') + '\n\n' + add.map(l => '- ' + l).join('\n'); continue; }
+      const q = /^>/.test(L[at]) ? '> ' : '', body = l => l.replace(/^> ?/, ''), li = /^(\s*)(-|\d+\.)\s/.exec(body(L[at]));
+      let e = at + 1;
+      // the end of the paragraph (or of the list line, with its own sub-lines)
+      while (e < L.length && body(L[e]).trim() && /^>/.test(L[e]) === !!q && !/^(#|---|===|@\s|\s*\|)/.test(body(L[e])) && (li ? /^\s/.test(body(L[e])) && body(L[e]).search(/\S/) > li[1].length : !/^\s*(-|\d+\.)\s/.test(body(L[e])))) e++;
+      const rows = add.map(l => q + (li ? li[1] : '') + '- ' + l);
+      if (!li && L[e] !== undefined && body(L[e]).trim() && !/^\s*-\s/.test(body(L[e]))) rows.push(q.trim());
+      L.splice(e, 0, ...rows); x.it.md = L.join('\n');
     } else if (o.op === 'append') {
       // טקסט שמתווסף לסוף של דף קיים (לפי מזהה, או לפי הכותרת גם אם היא כתובה מעט אחרת). אם הדף לא נמצא, נוצר הדף שב-else.
       const key = t => String(t || '').replace(/[^א-תa-z0-9]/gi, '');
