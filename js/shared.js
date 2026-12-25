@@ -127,6 +127,13 @@ export function applyContentUpdate(content, u) {
         const s = secOf(a, o);
         s.items = s.items || []; if (o.first) s.items.unshift(item); else s.items.push(item);   // first: בראש הסעיף
       }
+    } else if (o.op === 'top') {
+      // פריט קיים עובר לראש הסעיף שהוא נמצא בו. התוכן שלו לא משתנה.
+      const words = t => String(t || '').replace(/[^א-תa-z0-9]/gi, ''), par = o.in && secsOf(a).find(v => v.id === o.in);
+      const x = locate(a, o.id, o.find) || (o.match && secsOf(par ? { secs: [par] } : a).flatMap(s => (s.items || []).map((it, i) => ({ s, it, i })))
+        .find(y => o.match.some(ws => ws.every(w => words(y.it.t).includes(words(w))))));
+      if (!x) throw new Error('הפריט "' + (o.find || o.id) + '" לא נמצא');
+      x.s.items.unshift(x.s.items.splice(x.i, 1)[0]);
     } else if (o.op === 'layout') {
       // A new inner order for one section (find / sec). Items are found anywhere inside it by id, or by words in the title
       // (match: [["word", "word"], ...], letters only), and moved into the new sub-sections. A missing item is created from
