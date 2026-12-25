@@ -164,7 +164,7 @@ function openFeedback() {
    <label class="fbc"><input type="checkbox" checked><span>אפשר לחזור אליי עם תשובה<small>ההודעה תישלח עם השם והמייל שלי. בלי הסימון היא נשלחת בלי שם.</small></span></label>
    <p class="fbn">בלי שמות או פרטים מזהים של מטופלים. לא מיועד לדיווח על אירוע או למצב דחוף.</p>
    <p class="err" role="alert" hidden></p>
-   <button type="button" class="btn fbs">שליחה לנטע</button></section>`;
+   <button type="button" class="btn fbs">שליחה למפתחת</button></section>`;
   document.body.append(el);
   const q = s => el.querySelector(s), ta = q('textarea'), err = q('.err');
   const pick = k => { kind = k; q('.fbl span').textContent = FBK[k][1]; ta.placeholder = FBK[k][2]; el.querySelectorAll('[data-k]').forEach(b => { b.classList.toggle('on', b.dataset.k === k); b.setAttribute('aria-pressed', b.dataset.k === k); }); };
@@ -185,7 +185,7 @@ function openFeedback() {
       fbDraft = '';
       q('.panel').innerHTML = '<div class="fbok" role="status"><i aria-hidden="true">✓</i><h2>תודה, ההודעה נשלחה</h2><p>כל הערה עוזרת למתמחים שיבואו אחריך.</p><button type="button" class="ghost">סגירה</button></div>';
       q('.ghost').onclick = close; q('.ghost').focus();
-    } catch (e) { b.disabled = false; b.textContent = 'שליחה לנטע'; fail('ההודעה לא נשלחה. הטקסט נשמר כאן, ואפשר לנסות שוב.'); }
+    } catch (e) { b.disabled = false; b.textContent = 'שליחה למפתחת'; fail('ההודעה לא נשלחה. הטקסט נשמר כאן, ואפשר לנסות שוב.'); }
   };
   pick(kind); q('.fbx').focus();
 }
