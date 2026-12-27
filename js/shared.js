@@ -105,6 +105,16 @@ export function applyContentUpdate(content, u) {
         md = md.split(from).join(to);
       }
       x.it.md = md;
+    } else if (o.op === 'terms') {
+      // המונח באנגלית ליד מונח בעברית, רק במקום שבו הוא כותרת או תחילת הגדרה ("- **הזיה:** ..."). מונח שכבר יש לידו סוגריים לא משתנה.
+      // הדף נמצא לפי מזהה או כותרת, ורק מבין פריטים עם טקסט (לסעיף צ׳ק־ליסט יכולה להיות אותה כותרת).
+      const x = secsOf(a).flatMap(s => s.items || []).find(i => i.md && (i.id === o.id || (i.t || '').trim() === o.find));
+      if (!x) throw new Error('הדף "' + (o.find || o.id) + '" לא נמצא');
+      for (const [he, en] of o.terms) {
+        const re = new RegExp('^((?:#[+!#]*|[-*])[ \\t]+(?:\\*\\*)?)' + he + '(?=(?:\\*\\*)?[ \\t]*(?::|\\r?$))', 'gm');
+        if (!re.test(x.md) && !x.md.includes(he + ' (' + en + ')')) throw new Error('המונח "' + he + '" לא נמצא בדף "' + x.t + '"');
+        re.lastIndex = 0; x.md = x.md.replace(re, (_, b) => b + he + ' (' + en + ')');
+      }
     } else if (o.op === 'area') {
       // שינוי שם התחום (או התיאור והצבע שלו). התוכן שבתוכו לא משתנה.
       Object.assign(a, o.set);
