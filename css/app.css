@@ -299,6 +299,8 @@ body:has(#app[data-tint]) #mode{top:calc(env(safe-area-inset-top,0px) + 30px);le
 .paper{background:var(--surface);border:1px solid var(--line);border-radius:6px;box-shadow:0 8px 24px rgba(31,51,80,.10);padding:18px 16px 22px;display:flex;flex-direction:column;gap:12px;line-height:1.55;overflow-wrap:anywhere}
 .paper.notes{border-radius:18px;border-color:transparent;box-shadow:0 4px 14px rgba(31,51,80,.08);gap:10px}
 .paper p{margin:0}
+.paper a.dial{white-space:nowrap;overflow-wrap:normal;text-decoration:none;unicode-bidi:isolate}
+.tgrid a.dial{display:inline-block;padding:7px 0;margin:-7px 0}
 .paper a{color:var(--blue);font-weight:600;overflow-wrap:anywhere}
 .paper h3{font-family:"Heebo","Assistant",Arial,sans-serif;font-weight:600;font-size:1.03rem;margin-top:4px}
 .paper b{font-weight:700}

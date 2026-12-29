@@ -5,8 +5,21 @@ const bdi = (s, cls) => `<bdi dir="ltr"${cls ? ` class="${cls}"` : ''}>${s}</bdi
 // Long chains such as מלא/חלקי/חשדן may break after a slash, never inside a word.
 const txt = s => esc(s).replace(/([א-ת])\/(?=[א-ת]{3})/g, '$1/<wbr>');
 // Emails, Latin terms and number ranges are isolated so they stay in order inside Hebrew text. Runs of ___ become a blank to fill.
+// Full phone numbers (02-..., 05x-...) dial on tap. Extensions and fax numbers stay plain text.
+const PHONE = /(?<![\d\-*])0(?:[23489]|[57]\d)[- ]?\d{3}[- ]?\d{4}(?![\d-])/g;
+const FAX = /פקס[^\d]{0,12}$/;
+function leaf(t, link) {
+  if (link) return plain(t);
+  let out = '', i = 0;
+  for (const m of t.matchAll(PHONE)) {
+    if (FAX.test(t.slice(0, m.index))) continue;
+    out += plain(t.slice(i, m.index)) + `<a class="dial" href="tel:${m[0].replace(/\D/g, '')}" dir="ltr">${m[0]}</a>`;
+    i = m.index + m[0].length;
+  }
+  return out + plain(t.slice(i));
+}
 const LEAF = /([\w.+-]+@[\w-]+(?:\.[\w-]+)+)|((?:\d[\d.]* )?[A-Za-z](?:[\w.+&'-]*\w)?(?:(?: \/ | & |[ \/&])(?:\d+ )?[A-Za-z](?:[\w.+&'-]*\w)?)*)|(\d(?:[\d.,]*\d)?%?[-–]\d(?:[\d.,]*\d)?%?)|(_{3,})/g;
-function leaf(t) {
+function plain(t) {
   let out = '', i = 0;
   for (const m of t.matchAll(LEAF)) {
     out += txt(t.slice(i, m.index)); i = m.index + m[0].length;
@@ -25,7 +38,7 @@ const MARKS = [
 const LINK = /\[([^\[\]]+)\]\((https?:\/\/[^\s()]+)\)/;
 function inline(t) {
   const a = LINK.exec(t);
-  if (a) return inline(t.slice(0, a.index)) + `<a href="${esc(a[2])}" target="_blank" rel="noopener">${leaf(a[1])}</a>` + inline(t.slice(a.index + a[0].length));
+  if (a) return inline(t.slice(0, a.index)) + `<a href="${esc(a[2])}" target="_blank" rel="noopener">${leaf(a[1], true)}</a>` + inline(t.slice(a.index + a[0].length));
   let best = null;
   for (const [re, open, close] of MARKS) { const m = re.exec(t); if (m && (!best || m.index < best.m.index)) best = { m, open, close: close || open }; }
   if (!best) return leaf(t);
