@@ -46,11 +46,12 @@ async function boot() {
       W = await FB.loadFull();
       TX = (await FB.loadText()) || {};
     } catch (e) { W = null; }
+    if (W) FB.refreshPublic(JSON.parse(JSON.stringify(W))).catch(() => {});
     try { UPD = await (await fetch('content/updates/updates.json', { cache: 'no-cache' })).json(); } catch (e) { UPD = []; }
     if (!W) {
       // first run: start from the public demo content so the structure is there
       W = await (await fetch('content/public.json', { cache: 'no-cache' })).json();
-      delete W.isPublic;
+      delete W.isPublic; delete W.pv;
       firstRun = true;
       if (!hashTab()) tab = 'import';   // only on a fresh visit; a refresh keeps the tab you were on
     }
@@ -429,7 +430,7 @@ function paneImport() {
       const c = JSON.parse(await f.text());
       if (!Array.isArray(c.areas)) throw new Error('הקובץ אינו קובץ תוכן של האתר');
       if (!confirm('להחליף את כל התוכן בתוכן מהקובץ ולשמור?')) return;
-      W = c; delete W.isPublic; await save(); $('jsonProg').textContent = 'התוכן נטען ונשמר.';
+      W = c; delete W.isPublic; delete W.pv; await save(); $('jsonProg').textContent = 'התוכן נטען ונשמר.';
     } catch (er) { $('jsonProg').textContent = 'הטעינה נכשלה: ' + er.message; }
   };
   $('zipIn').onchange = async e => { const f = e.target.files[0]; if (f) await importPack([f]); e.target.value = ''; };
@@ -549,7 +550,7 @@ async function importPack(files) {
       render();
       return say(imgErr ? `התוכן נוסף לאתר, אבל הסריקות של המסמכים המקוריים לא הועלו: ${storeErr(imgErr)}` : 'התוכן נוסף לאתר.');
     }
-    if (content) { W = content; delete W.isPublic; }
+    if (content) { W = content; delete W.isPublic; delete W.pv; }
     if (text) { TX = { ...TX, ...text }; txDirty = true; }
     if (upd) applyUpdate(upd);
     const res = mds.length ? applyMd(mds) : null;

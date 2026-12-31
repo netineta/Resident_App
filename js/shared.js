@@ -1,21 +1,36 @@
 // כלים משותפים לאתר ולדף הניהול.
 
-// גרסה ציבורית של התוכן (למצב הדגמה): בלי מסמכים, בלי קישורים פנימיים, בלי טלפונים אישיים ובלי נהלי החירום.
+// גרסה ציבורית של התוכן (למצב אורח): רואים את מבנה האתר ואת הכותרות בלבד.
+// נעולים למתמחים מחוברים: מסמכים, דפי מידע, צ׳ק־ליסטים (גם נוסח הסעיפים), קבצים, קישורים פנימיים, טלפונים אישיים ונהלי החירום.
+// נשארים פתוחים: קישורים לאתרים חיצוניים, מוקד התרגום, רשימת הקריאה והשאלה היומית.
+// PUBLIC_V: מעלים את המספר כשהכללים כאן משתנים, וכך הגרסה הציבורית השמורה מתחדשת בכניסה הבאה של מנהלת.
+export const PUBLIC_V = 2;
 export function stripPublic(content) {
   const c = JSON.parse(JSON.stringify(content));
+  const lock = it => ({ id: it.id, k: it.k, t: it.t, locked: true, ...(it.hide ? { hide: true } : {}), ...(it.ref ? { ref: it.ref } : {}), ...(it.ic ? { ic: it.ic } : {}) });
   const item = it => {
-    if (it.priv || it.k === 'f') return { id: it.id, k: it.k, t: it.t, locked: true, ...(it.hide ? { hide: true } : {}), ...(it.ref ? { ref: it.ref } : {}), ...(it.ic ? { ic: it.ic } : {}) };
+    if (it.locked) return it;
+    if (it.priv || it.k === 'f' || it.k === 'r' || (it.k === 'l' && !it.ref && !/^https?:/.test(it.u || ''))) return lock(it);
+    if (it.k === 's') return { id: it.id, k: 's', t: it.t, ...(it.ic ? { ic: it.ic } : {}) };
     if (it.privTel) { delete it.tel; delete it.telTxt; delete it.privTel; }
     return it;
   };
   const sec = s => {
+    const items = s.items || [], first = items.findIndex(it => it.k === 'c');
+    // a checklist becomes one locked row, without the wording of its lines
+    if (first >= 0 && !items[first].locked) {
+      const n = items.filter(it => it.k === 'c').length;
+      items[first] = { id: (s.id || items[first].id) + '-lock', k: 'c', t: n === 1 ? 'סעיף אחד' : n + ' סעיפים', locked: true };
+      s.items = items.filter(it => it.k !== 'c' || it.locked);
+      delete s.note;
+    }
     s.items = (s.items || []).map(item);
     if (s.sub) s.sub = s.sub.map(sec);
     return s;
   };
   c.areas = (c.areas || []).map(a => ({ ...a, secs: (a.secs || []).map(sec) }));
   delete c.emerg;
-  c.isPublic = true;
+  c.isPublic = true; c.pv = PUBLIC_V;
   return c;
 }
 
@@ -31,7 +46,7 @@ export const KINDS = {
   n: 'מספר טלפון',
   s: 'בקרוב (כותרת בלבד)',
   p: 'דף מיוחד',
-  r: 'דף מידע פתוח (נוהל ציבורי)',
+  r: 'דף מידע (עם קישור למקור, אם יש)',
 };
 
 // עדכוני תוכן שמגיעים עם האתר (content/updates/updates.json).

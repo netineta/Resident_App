@@ -1,5 +1,6 @@
 // חיבור ל-Firebase: כניסה עם Google, הרשאות, תוכן ומסמכים.
 import { FIREBASE_CONFIG } from './config.js';
+import { stripPublic, PUBLIC_V } from './shared.js';
 
 const V = '10.12.2';
 const BASE = `https://www.gstatic.com/firebasejs/${V}/`;
@@ -100,6 +101,14 @@ async function readJsonDoc(id) {
 export const loadFull = () => readJsonDoc('main');
 export const loadText = () => readJsonDoc('text').catch(() => ({}));
 export const loadPublicFromDb = () => readJsonDoc('public');
+// מנהלת בלבד: אם הגרסה לאורחים נשמרה לפי כללים ישנים, שומרים אותה מחדש מתוך התוכן המלא השמור
+export async function refreshPublic(full) {
+  const cur = await readJsonDoc('public');
+  if (!full || (cur && cur.pv === PUBLIC_V)) return false;
+  const m = await fb(), { doc, setDoc } = m.fsM;
+  await setDoc(doc(m.db, 'content', 'public'), { json: JSON.stringify(stripPublic(full)) });
+  return true;
+}
 
 const urlCache = {};
 export async function docUrl(name) {

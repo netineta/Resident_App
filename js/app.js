@@ -1,6 +1,6 @@
 // מרכז הידע למתמחה: האפליקציה הראשית.
 import * as FB from './fb.js';
-import { esc } from './shared.js';
+import { stripPublic, esc } from './shared.js';
 import { mdHtml, mdPlain } from './md.js';
 
 /* ---------- state ---------- */
@@ -112,7 +112,7 @@ function renderHome() {
   <div>
    ${bannerHtml()}
   </div>
-  ${mode === 'guest' ? `<div class="guestbar"><span>מצב הדגמה: המסמכים פתוחים למתמחים מחוברים</span>${FB.enabled ? '<button type="button" id="toLogin">כניסה</button>' : ''}</div>` : ''}
+  ${mode === 'guest' ? `<div class="guestbar"><span>מצב אורח: התכנים פתוחים למתמחים רשומים בלבד</span>${FB.enabled ? '<button type="button" id="toLogin">כניסה</button>' : ''}</div>` : ''}
   ${mode === 'member' && C.isPublic ? (role === 'admin'
     ? `<div class="guestbar"><span>התוכן המלא עוד לא יובא למסד הנתונים, ולכן המסמכים מוצגים כנעולים. מייבאים אותו בדף הניהול, בלשונית "ייבוא וגיבוי".</span><a class="gb" href="admin.html#import">לייבוא</a></div>`
     : `<div class="guestbar"><span>נכנסת בהצלחה. התוכן המלא עוד לא הועלה על ידי מנהלת האתר, ולכן המסמכים עדיין נעולים.</span></div>`) : ''}
@@ -228,7 +228,7 @@ function renderDQ() {
 /* ---------- areas ---------- */
 const BOOKSVG = '<svg class="bk" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2z"/><path d="M12 6v14"/></svg>';
 const openSecs = {};
-const lockedHtml = it => `<div class="item file locked" id="${esc(it.id)}">${ti(it.ic || (it.k === "l" ? "l" : it.k === "r" ? "r" : "f"))}<span>${esc(it.t)}</span><span class="lock">${mode === 'member' ? 'עוד לא הועלה' : 'למתמחים בלבד'}</span></div>`;
+const lockedHtml = it => `<div class="item file locked" id="${esc(it.id)}">${ti(it.ic || (it.k === "l" ? "l" : it.k === "r" ? "r" : it.k === "c" ? "c" : "f"))}<span>${esc(it.t)}</span><span class="lock">${mode === 'member' ? 'עוד לא הועלה' : 'למתמחים בלבד'}</span></div>`;
 // a link listed in another area as well (ref): always takes the address from the original item
 function linkOf(it) {
   let o = findItem(it.ref);
@@ -264,14 +264,14 @@ function rowHtml(it) {
   }
 }
 function secHtml(s, key, nested) {
-  const cs = (s.items || []).filter(i => i.k === 'c');
+  const cs = (s.items || []).filter(i => i.k === 'c' && !i.locked), lockedCl = (s.items || []).some(i => i.k === 'c' && i.locked);
   const body = `${s.note ? `<p class="note">${esc(s.note)}</p>` : ''}${(s.items || []).map(rowHtml).join('')}${(s.sub || []).map((x, k) => secHtml(x, key + 's' + k, 1)).join('')}` || '<p class="muted">התוכן יתווסף בקרוב.</p>';
   const head = s.h ? `<h2>${esc(s.h)}</h2>` : '';
   // flat: a sub-section that shows only its rows, so a single page can sit between folded groups, in order
   if (s.flat) return `${head}${(s.items || []).map(rowHtml).join('')}${(s.sub || []).map((x, k) => secHtml(x, key + 's' + k, 1)).join('')}`;
-  if (cs.length || s.fold || nested) {
+  if (cs.length || lockedCl || s.fold || nested) {
     const n = cs.filter(i => checks[i.id]).length, holds = x => (x.items || []).some(i => i.id === view.open) || (x.sub || []).some(holds), hasOpen = !!view.open && holds(s);
-    return `${head}<details class="fold ${cs.length ? 'cl' : ''} ${cs.length && n === cs.length ? 'full' : ''}" data-k="${key}"${s.tn ? ` data-tn="${esc(s.tn)}"` : ''} ${openSecs[key] || hasOpen ? 'open' : ''}><summary><span class="ft">${cs.length ? `${ti("c")}<span>${esc(s.t)}</span><i class="ck" role="img" aria-label="הרשימה הושלמה"></i>` : (s.ic ? ti(s.ic) : '') + esc(s.t)}</span><span class="cnt muted">${cs.length ? n + '/' + cs.length : ''}</span>${cs.length ? `<span class="bar"><i style="width:${n / cs.length * 100}%"></i></span><span class="opn"><span class="o1">לפתיחת הרשימה המלאה</span><span class="o2">לסגירת הרשימה</span></span>` : ''}</summary><div class="sec fbody">${body}</div></details>`;
+    return `${head}<details class="fold ${cs.length ? 'cl' : ''} ${cs.length && n === cs.length ? 'full' : ''}" data-k="${key}"${s.tn ? ` data-tn="${esc(s.tn)}"` : ''} ${openSecs[key] || hasOpen ? 'open' : ''}><summary><span class="ft">${cs.length ? `${ti("c")}<span>${esc(s.t)}</span><i class="ck" role="img" aria-label="הרשימה הושלמה"></i>` : (lockedCl ? ti('c') : s.ic ? ti(s.ic) : '') + esc(s.t)}</span><span class="cnt muted">${cs.length ? n + '/' + cs.length : ''}</span>${cs.length ? `<span class="bar"><i style="width:${n / cs.length * 100}%"></i></span><span class="opn"><span class="o1">לפתיחת הרשימה המלאה</span><span class="o2">לסגירת הרשימה</span></span>` : ''}</summary><div class="sec fbody">${body}</div></details>`;
   }
   return `${head}<section class="sec">${s.t ? `<h2>${esc(s.t)}</h2>` : ''}${body}</section>`;
 }
@@ -279,7 +279,7 @@ function renderArea() {
   const a = C.areas.find(x => x.id === view.id);
   if (!a) return renderHome();
   app.dataset.tint = a.tint;
-  app.innerHTML = `<div class="top"><button class="back" id="bk">חזרה</button>${areaChip(a.id)}<h1>${esc(a.t)}</h1></div>${mode === 'guest' ? '<p class="note">במצב הדגמה המסמכים נעולים. כניסה עם חשבון מאושר פותחת אותם.</p>' : C.isPublic ? '<p class="note">התוכן המלא עוד לא הועלה למסד הנתונים, ולכן המסמכים עדיין נעולים.</p>' : ''}${a.secs.map((s, si) => secHtml(s, a.id + si)).join('')}`;
+  app.innerHTML = `<div class="top"><button class="back" id="bk">חזרה</button>${areaChip(a.id)}<h1>${esc(a.t)}</h1></div>${mode === 'guest' ? '<p class="note">במצב אורח התכנים נעולים. כניסה עם חשבון מאושר פותחת אותם.</p>' : C.isPublic ? '<p class="note">התוכן המלא עוד לא הועלה למסד הנתונים, ולכן המסמכים עדיין נעולים.</p>' : ''}${a.secs.map((s, si) => secHtml(s, a.id + si)).join('')}`;
   $('bk').onclick = back;
   app.querySelectorAll('[data-doc]').forEach(b => b.onclick = e => { e.preventDefault(); go({ name: 'doc', id: b.dataset.doc }); });
   app.querySelectorAll('[data-info]').forEach(b => b.onclick = () => go({ name: 'info', id: b.dataset.info }));
@@ -384,7 +384,8 @@ function bindShare() {
 // An open information page (a public procedure): the same look as a text document, with a link to the official source.
 function renderInfo() {
   const it = findItem(view.id);
-  if (!it || it.locked || !it.md) { app.innerHTML = '<div class="top"><button class="back" id="bk">חזרה</button><h1 class="small">דף מידע</h1></div><p class="note">הדף עדיין לא זמין.</p>'; $('bk').onclick = back; return; }
+  if (it && it.locked) return renderDoc();
+  if (!it || !it.md) { app.innerHTML = '<div class="top"><button class="back" id="bk">חזרה</button><h1 class="small">דף מידע</h1></div><p class="note">הדף עדיין לא זמין.</p>'; $('bk').onclick = back; return; }
   renderMd(it, []);
 }
 
@@ -620,7 +621,7 @@ function showGate(msg) {
     ${msg ? `<p class="err">${esc(msg)}</p>` : ''}
     <button class="gbtn" id="gIn" type="button">${GSVG}כניסה עם Google</button>
     <button class="ghost" id="gGuest" type="button">צפייה כאורח</button>
-    <p class="muted">במצב אורח רואים את מבנה האתר, בלי המסמכים הפנימיים.</p>`);
+    <p class="muted">במצב אורח רואים את מבנה האתר, בלי התכנים.</p>`);
   $('gIn').onclick = async () => {
     try { await FB.signIn(); } catch (e) {
       if (e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') showGate('הכניסה לא הצליחה. נסו שוב. (' + (e.code || e.message) + ')');
@@ -641,9 +642,9 @@ function showPending() {
 }
 
 async function loadPublic() {
-  if (FB.enabled) { try { const c = await FB.loadPublicFromDb(); if (c) return c; } catch (e) {} }
+  if (FB.enabled) { try { const c = await FB.loadPublicFromDb(); if (c) return stripPublic(c); } catch (e) {} }
   const r = await fetch('content/public.json', { cache: 'no-cache' });
-  return r.json();
+  return stripPublic(await r.json());
 }
 async function startGuest() {
   mode = 'guest'; role = '';
@@ -661,7 +662,7 @@ async function startMember() {
   else app.innerHTML = '<div class="spin" aria-label="טוען"></div>';
   try {
     const full = await FB.loadFull();
-    if (full) { C = full; store.set('content', full); }
+    if (full) { C = full; store.set('content', full); if (role === 'admin') FB.refreshPublic(full).catch(() => {}); }
     else { store.del('content'); C = await loadPublic(); }
   } catch (e) {
     if (!C) { app.innerHTML = '<p class="err">לא הצלחתי לטעון את התוכן. בדקו את החיבור לאינטרנט ונסו שוב.</p>'; return; }
